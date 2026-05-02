@@ -9,43 +9,63 @@ function App() {
 
   // Persistência de Dados Básicos
   const [listaMateriais, setListaMateriais] = useState(() => {
-    const materiaisSalvos = localStorage.getItem('revoo_materiais_v2');
-    return materiaisSalvos ? JSON.parse(materiaisSalvos) : [
-      'Adesivo Bopp Fosco Ac10',
-      'Adesivo Bopp Fosco Bo10',
-      'Adesivo Bopp Fosco Bo30',
-      'Adesivo Bopp Transparente Ac10',
-      'Adesivo Bopp Metalizado Ac10',
-      'Adesivo Bopp Metalizado Bo10',
-      'Adesivo Couche Ac10',
-      'Adesivo Couche Bo10',
-      'Adesivo Couche Bo30',
-      'Adesivo Térmico Ac10',
-      'Adesivo Térmico Bo10',
-      'Adesivo Térmico Bo30',
-      'Cartão 170g',
-      'Cartão Inviolável',
-      'Cartão Duplex',
-      'Cartão Triplex',
-      'Nylon ECN',
-      'Termocolante'
-    ];
+    try {
+      const materiaisSalvos = localStorage.getItem('revoo_materiais_v2');
+      const parsed = materiaisSalvos ? JSON.parse(materiaisSalvos) : null;
+      return Array.isArray(parsed) ? parsed : [
+        'Adesivo Bopp Fosco Ac10',
+        'Adesivo Bopp Fosco Bo10',
+        'Adesivo Bopp Fosco Bo30',
+        'Adesivo Bopp Transparente Ac10',
+        'Adesivo Bopp Metalizado Ac10',
+        'Adesivo Bopp Metalizado Bo10',
+        'Adesivo Couche Ac10',
+        'Adesivo Couche Bo10',
+        'Adesivo Couche Bo30',
+        'Adesivo Térmico Ac10',
+        'Adesivo Térmico Bo10',
+        'Adesivo Térmico Bo30',
+        'Cartão 170g',
+        'Cartão Inviolável',
+        'Cartão Duplex',
+        'Cartão Triplex',
+        'Nylon ECN',
+        'Termocolante'
+      ];
+    } catch (e) {
+      return [];
+    }
   });
 
   const [listaJumbos, setListaJumbos] = useState(() => {
-    const jumbosSalvos = localStorage.getItem('revoo_jumbos_v1');
-    return jumbosSalvos ? JSON.parse(jumbosSalvos) : [200, 222, 300, 400, 500, 750, 800, 1000];
+    try {
+      const jumbosSalvos = localStorage.getItem('revoo_jumbos_v1');
+      const parsed = jumbosSalvos ? JSON.parse(jumbosSalvos) : null;
+      return Array.isArray(parsed) ? parsed : [200, 222, 300, 400, 500, 750, 800, 1000];
+    } catch (e) {
+      return [200, 222, 300, 400, 500, 750, 800, 1000];
+    }
   });
 
   const [fila, setFila] = useState(() => {
-    const filaSalva = localStorage.getItem('revoo_fila_v2');
-    return filaSalva ? JSON.parse(filaSalva) : [];
+    try {
+      const filaSalva = localStorage.getItem('revoo_fila_v2');
+      const parsed = filaSalva ? JSON.parse(filaSalva) : null;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
   });
 
   // Banco de dados histórico imutável
   const [historicoGeral, setHistoricoGeral] = useState(() => {
-    const historicoSalvo = localStorage.getItem('revoo_historico_geral_v2');
-    return historicoSalvo ? JSON.parse(historicoSalvo) : [];
+    try {
+      const historicoSalvo = localStorage.getItem('revoo_historico_geral_v2');
+      const parsed = historicoSalvo ? JSON.parse(historicoSalvo) : null;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
   });
 
   // Salvar estados no LocalStorage
@@ -301,6 +321,12 @@ function App() {
       larguraJumbo: largJumbo,
       qtdBobinasReq: qtdBobinasReq
     };
+  };
+
+  // Função segura para gerar ID (Fallback para contextos não-HTTPS ou Electron antigo)
+  const gerarIdUnico = () => {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    return Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
   };
 
   const handleCalcularConjugacao = (e) => {
