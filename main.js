@@ -10,8 +10,12 @@ function createWindow() {
     webPreferences: {
       nodeIntegration: true,
       contextIsolation: false
-    }
+    },
+    backgroundColor: '#121212' // Evita o flash branco/preto antes de carregar o CSS
   });
+
+  // Limpa o cache para garantir que versões antigas bugadas não fiquem presas
+  win.webContents.session.clearCache();
 
   win.loadFile(path.join(__dirname, 'dist', 'index.html'));
 }

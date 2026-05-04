@@ -5,76 +5,64 @@ import './App.css';
 
 function App() {
   // Modo de Operação do App
-  const [modoAtual, setModoAtual] = useState('producao'); // 'producao' ou 'compras'
+  const [modoAtual, setModoAtual] = useState('producao');
 
-  // Persistência de Dados Básicos
+  // Definição das Listas Padrão de Fábrica
+  const defaultMateriais = [
+    'Adesivo Bopp Fosco Ac10', 'Adesivo Bopp Fosco Bo10', 'Adesivo Bopp Fosco Bo30',
+    'Adesivo Bopp Transparente Ac10', 'Adesivo Bopp Metalizado Ac10', 'Adesivo Bopp Metalizado Bo10',
+    'Adesivo Couche Ac10', 'Adesivo Couche Bo10', 'Adesivo Couche Bo30',
+    'Adesivo Térmico Ac10', 'Adesivo Térmico Bo10', 'Adesivo Térmico Bo30',
+    'Cartão 170g', 'Cartão Inviolável', 'Cartão Duplex', 'Cartão Triplex', 'Nylon ECN', 'Termocolante'
+  ];
+  const defaultJumbos = [200, 222, 300, 400, 500, 750, 800, 1000];
+
+  // Persistência de Dados Blindada contra Falhas no Electron
   const [listaMateriais, setListaMateriais] = useState(() => {
     try {
-      const materiaisSalvos = localStorage.getItem('revoo_materiais_v2');
-      const parsed = materiaisSalvos ? JSON.parse(materiaisSalvos) : null;
-      return Array.isArray(parsed) ? parsed : [
-        'Adesivo Bopp Fosco Ac10',
-        'Adesivo Bopp Fosco Bo10',
-        'Adesivo Bopp Fosco Bo30',
-        'Adesivo Bopp Transparente Ac10',
-        'Adesivo Bopp Metalizado Ac10',
-        'Adesivo Bopp Metalizado Bo10',
-        'Adesivo Couche Ac10',
-        'Adesivo Couche Bo10',
-        'Adesivo Couche Bo30',
-        'Adesivo Térmico Ac10',
-        'Adesivo Térmico Bo10',
-        'Adesivo Térmico Bo30',
-        'Cartão 170g',
-        'Cartão Inviolável',
-        'Cartão Duplex',
-        'Cartão Triplex',
-        'Nylon ECN',
-        'Termocolante'
-      ];
-    } catch (e) {
-      return [];
-    }
+      const materiaisSalvos = localStorage.getItem('revoo_materiais_v3');
+      if (materiaisSalvos) {
+        const parsed = JSON.parse(materiaisSalvos);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) { console.error("Erro ao ler materiais", e); }
+    return defaultMateriais;
   });
 
   const [listaJumbos, setListaJumbos] = useState(() => {
     try {
-      const jumbosSalvos = localStorage.getItem('revoo_jumbos_v1');
-      const parsed = jumbosSalvos ? JSON.parse(jumbosSalvos) : null;
-      return Array.isArray(parsed) ? parsed : [200, 222, 300, 400, 500, 750, 800, 1000];
-    } catch (e) {
-      return [200, 222, 300, 400, 500, 750, 800, 1000];
-    }
+      const jumbosSalvos = localStorage.getItem('revoo_jumbos_v3');
+      if (jumbosSalvos) {
+        const parsed = JSON.parse(jumbosSalvos);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (e) { console.error("Erro ao ler jumbos", e); }
+    return defaultJumbos;
   });
 
   const [fila, setFila] = useState(() => {
     try {
-      const filaSalva = localStorage.getItem('revoo_fila_v2');
+      const filaSalva = localStorage.getItem('revoo_fila_v3');
       const parsed = filaSalva ? JSON.parse(filaSalva) : null;
       return Array.isArray(parsed) ? parsed : [];
-    } catch (e) {
-      return [];
-    }
+    } catch (e) { return []; }
   });
 
-  // Banco de dados histórico imutável
   const [historicoGeral, setHistoricoGeral] = useState(() => {
     try {
-      const historicoSalvo = localStorage.getItem('revoo_historico_geral_v2');
+      const historicoSalvo = localStorage.getItem('revoo_historico_geral_v3');
       const parsed = historicoSalvo ? JSON.parse(historicoSalvo) : null;
       return Array.isArray(parsed) ? parsed : [];
-    } catch (e) {
-      return [];
-    }
+    } catch (e) { return []; }
   });
 
-  // Salvar estados no LocalStorage
-  useEffect(() => { localStorage.setItem('revoo_materiais_v2', JSON.stringify(listaMateriais)); }, [listaMateriais]);
-  useEffect(() => { localStorage.setItem('revoo_jumbos_v1', JSON.stringify(listaJumbos)); }, [listaJumbos]);
-  useEffect(() => { localStorage.setItem('revoo_fila_v2', JSON.stringify(fila)); }, [fila]);
-  useEffect(() => { localStorage.setItem('revoo_historico_geral_v2', JSON.stringify(historicoGeral)); }, [historicoGeral]);
+  // Salvar estados no LocalStorage com proteção
+  useEffect(() => { try { localStorage.setItem('revoo_materiais_v3', JSON.stringify(listaMateriais)); } catch(e){} }, [listaMateriais]);
+  useEffect(() => { try { localStorage.setItem('revoo_jumbos_v3', JSON.stringify(listaJumbos)); } catch(e){} }, [listaJumbos]);
+  useEffect(() => { try { localStorage.setItem('revoo_fila_v3', JSON.stringify(fila)); } catch(e){} }, [fila]);
+  useEffect(() => { try { localStorage.setItem('revoo_historico_geral_v3', JSON.stringify(historicoGeral)); } catch(e){} }, [historicoGeral]);
 
-  // Sincronizador Automático
+  // Sincronizador Automático para o Histórico Geral
   useEffect(() => {
     if (fila.length > 0) {
       setHistoricoGeral(prevHistorico => {
@@ -103,35 +91,32 @@ function App() {
   const [material, setMaterial] = useState(listaMateriais[0] || '');
   const [larguraOS, setLarguraOS] = useState('');
   const [metragemTotalOS, setMetragemTotalOS] = useState('');
-  const [quantidadeBobinas, setQuantidadeBobinas] = useState(''); // Específico para Compras
+  const [quantidadeBobinas, setQuantidadeBobinas] = useState(''); 
   
   const [larguraJumbo, setLarguraJumbo] = useState(listaJumbos[0] || '');
   const [metragemInicialJumbo, setMetragemInicialJumbo] = useState('1000');
 
-  // Variáveis de Modais
+  // Variáveis de Modais Nativos e Menus
   const [menuGestaoAberto, setMenuGestaoAberto] = useState(false);
-  const [itemConjugacaoComprasAberto, setItemConjugacaoComprasAberto] = useState(null);
+  
+  // NOVA VARIÁVEL CENTRALIZADA PARA TODOS OS MODAIS DE SUGESTÃO
+  const [modalSugestoes, setModalSugestoes] = useState(null); // formato: { id: string, tipo: 'compras' | 'bloqueio' | 'extras' }
+  
+  const [alerta, setAlerta] = useState(null);
+  const [promptAberto, setPromptAberto] = useState(null);
+  const [promptValor, setPromptValor] = useState('');
 
   useEffect(() => {
     if (!larguraJumbo && listaJumbos.length > 0) setLarguraJumbo(listaJumbos[0]);
   }, [listaJumbos, larguraJumbo]);
 
-  // Fila filtrada com base no modo selecionado
   const filaAtiva = fila.filter(item => item.modo === modoAtual);
 
   const handleMaterialChange = (e) => {
     const valorSelecionado = e.target.value;
     if (valorSelecionado === 'adicionar_novo') {
-      const novoMaterial = window.prompt("Digite o nome exato do novo material:");
-      if (novoMaterial && novoMaterial.trim() !== "") {
-        const materialFormatado = novoMaterial.trim();
-        if (!listaMateriais.includes(materialFormatado)) {
-          setListaMateriais([...listaMateriais, materialFormatado]);
-        }
-        setMaterial(materialFormatado);
-      } else {
-        setMaterial(listaMateriais[0] || '');
-      }
+      setPromptValor('');
+      setPromptAberto({ tipo: 'material', mensagem: 'Digite o nome exato do novo material:' });
     } else {
       setMaterial(valorSelecionado);
     }
@@ -139,27 +124,22 @@ function App() {
 
   const excluirMaterialSelecionado = () => {
     if (!material || material === 'adicionar_novo') return;
-    if (window.confirm(`Tem certeza que deseja apagar o material "${material}" da lista?`)) {
-      const novaLista = listaMateriais.filter(mat => mat !== material);
-      setListaMateriais(novaLista);
-      setMaterial(novaLista.length > 0 ? novaLista[0] : '');
-    }
+    setAlerta({
+      mensagem: `Tem certeza que deseja apagar o material "${material}" da lista?`,
+      isConfirm: true,
+      onConfirm: () => {
+        const novaLista = listaMateriais.filter(mat => mat !== material);
+        setListaMateriais(novaLista);
+        setMaterial(novaLista.length > 0 ? novaLista[0] : '');
+      }
+    });
   };
 
   const handleJumboChange = (e) => {
     const valorSelecionado = e.target.value;
     if (valorSelecionado === 'adicionar_novo') {
-      const novoJumbo = window.prompt("Digite a largura exata do novo Jumbo (em mm):");
-      if (novoJumbo && !isNaN(novoJumbo) && novoJumbo.trim() !== "") {
-        const jumboFormatado = Number(novoJumbo.trim());
-        if (!listaJumbos.includes(jumboFormatado)) {
-          const novaListaDeJumbos = [...listaJumbos, jumboFormatado].sort((a, b) => a - b);
-          setListaJumbos(novaListaDeJumbos);
-        }
-        setLarguraJumbo(jumboFormatado);
-      } else {
-        setLarguraJumbo(listaJumbos[0] || '');
-      }
+      setPromptValor('');
+      setPromptAberto({ tipo: 'jumbo', mensagem: 'Digite a largura exata do novo Jumbo (em mm):' });
     } else {
       setLarguraJumbo(Number(valorSelecionado));
     }
@@ -167,14 +147,17 @@ function App() {
 
   const excluirJumboSelecionado = () => {
     if (!larguraJumbo || larguraJumbo === 'adicionar_novo') return;
-    if (window.confirm(`Tem certeza que deseja apagar o jumbo de ${larguraJumbo}mm do banco de dados? Ele não aparecerá mais nas sugestões.`)) {
-      const novaLista = listaJumbos.filter(jumbo => jumbo !== Number(larguraJumbo));
-      setListaJumbos(novaLista);
-      setLarguraJumbo(novaLista.length > 0 ? novaLista[0] : '');
-    }
+    setAlerta({
+      mensagem: `Tem certeza que deseja apagar o jumbo de ${larguraJumbo}mm do banco de dados? Ele não aparecerá mais nas sugestões.`,
+      isConfirm: true,
+      onConfirm: () => {
+        const novaLista = listaJumbos.filter(jumbo => jumbo !== Number(larguraJumbo));
+        setListaJumbos(novaLista);
+        setLarguraJumbo(novaLista.length > 0 ? novaLista[0] : '');
+      }
+    });
   };
 
-  // Motor centralizado de cálculos de Refile e Área
   const calcularMetricasDoCorte = (largOS, metTotalOS, largJumbo, metInicialJumbo, arrayJumbosDisponiveis, modoApp, qtdBobinasReq) => {
     const bobinasPorCorte = Math.floor(largJumbo / largOS);
 
@@ -217,7 +200,7 @@ function App() {
           continue;
         }
 
-        for (let w = 80; w <= 306; w++) {
+        for (let w = 70; w <= 306; w++) {
           let bSec = Math.floor(sobraAcumulada / w);
           if (bSec > 0) {
             let perda = sobraAcumulada - (bSec * w);
@@ -245,7 +228,7 @@ function App() {
         statusPerda = `✅ Ideal`;
         corStatus = "#28a745"; 
         infoEstoque = `Perca mínima (${sobraRefileLargura}mm)`;
-      } else if (sobraRefileLargura >= 80) {
+      } else if (sobraRefileLargura >= 70) {
         statusPerda = `⚠️ Standby`;
         corStatus = "#ffc107"; 
         infoEstoque = `Guardar bobina de ${sobraRefileLargura}mm no estoque`;
@@ -254,7 +237,6 @@ function App() {
         corStatus = "#dc3545"; 
         infoEstoque = `Descarte de ${sobraRefileLargura}mm (Acima da meta)`;
         
-        // Varredura de TODAS as opções para o Setup Primário (mesmo as inviáveis)
         arrayJumbosDisponiveis.forEach(tamanho => {
           if (tamanho === largJumbo) return; 
           const bobs = Math.floor(tamanho / largOS);
@@ -267,14 +249,12 @@ function App() {
             let classificacao = '';
             if (sobra === 0) classificacao = '⭐ Zero Perda';
             else if (sobra <= 15) classificacao = '✅ Ideal';
-            else if (sobra >= 80) classificacao = '⚠️ Standby';
+            else if (sobra >= 70) classificacao = '⚠️ Standby';
             else classificacao = '❌ Inviável';
             
             jumbosIdeaisRecomendados.push({ tamanho, sobra, classificacao, bobs, areaUtilSug, areaPerdaSug });
           }
         });
-
-        // Ordenação: Menor sobra de refile primeiro
         jumbosIdeaisRecomendados.sort((a, b) => a.sobra - b.sobra);
       }
 
@@ -294,7 +274,7 @@ function App() {
             let tipo = '';
             if (sobraLarguraSugestao === 0) tipo = '⭐ Zero Perda';
             else if (sobraLarguraSugestao <= 15) tipo = '✅ Ideal';
-            else if (sobraLarguraSugestao >= 80) tipo = '⚠️ Standby';
+            else if (sobraLarguraSugestao >= 70) tipo = '⚠️ Standby';
             else tipo = '❌ Inviável';
 
             sugestoesProximoJumbo.push({ tamanhoJumbo: tamanho, jumbosNecessarios, entregaTotal, sobra: sobraLarguraSugestao, tipo, bobsPorJumbo: bobsSugestao, areaUtilSug, areaPerdaSug });
@@ -304,28 +284,17 @@ function App() {
     }
 
     return {
-      bobinasPorCorte,
-      producaoTotalUtil,
-      metragemPendenteOS,
-      sobraRefileLargura,
-      areaTotalJumbo,
-      areaUnitaria,
-      areaUtilTotal,
-      areaPerdaRefile,
-      statusPerda,
-      corStatus,
-      infoEstoque,
-      jumbosIdeaisRecomendados,
-      sugestoesProximoJumbo,
-      opcoesConjugacaoCompras,
-      larguraJumbo: largJumbo,
-      qtdBobinasReq: qtdBobinasReq
+      bobinasPorCorte, producaoTotalUtil, metragemPendenteOS, sobraRefileLargura,
+      areaTotalJumbo, areaUnitaria, areaUtilTotal, areaPerdaRefile,
+      statusPerda, corStatus, infoEstoque, jumbosIdeaisRecomendados,
+      sugestoesProximoJumbo, opcoesConjugacaoCompras, larguraJumbo: largJumbo, qtdBobinasReq: qtdBobinasReq
     };
   };
 
-  // Função segura para gerar ID (Fallback para contextos não-HTTPS ou Electron antigo)
   const gerarIdUnico = () => {
-    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    try {
+      if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    } catch(e) {}
     return Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
   };
 
@@ -334,6 +303,11 @@ function App() {
     const largOS = parseFloat(larguraOS);
     const metInicialJumbo = parseFloat(metragemInicialJumbo);
     
+    if (isNaN(largOS) || largOS <= 0) {
+      setAlerta({ mensagem: "Por favor, insira uma largura válida." });
+      return;
+    }
+
     const metTotalOS = modoAtual === 'producao' ? parseFloat(metragemTotalOS) : 0;
     const qtdBobinasReq = modoAtual === 'compras' ? parseInt(quantidadeBobinas, 10) : 0;
     
@@ -343,24 +317,18 @@ function App() {
     const metricas = calcularMetricasDoCorte(largOS, metTotalOS, largJumbo, metInicialJumbo, jumbosParaCalculo, modoAtual, qtdBobinasReq);
     
     if (metricas.erro) {
-      alert(`Erro de cálculo: ${metricas.erro}`);
+      setAlerta({ mensagem: `Erro de cálculo: ${metricas.erro}` });
       return;
     }
 
     const novaConjugacao = {
-      id: crypto.randomUUID(),
-      modo: modoAtual,
-      data: dataAtual,
-      hora: horaAtual,
+      id: gerarIdUnico(), 
+      modo: modoAtual, data: dataAtual, hora: horaAtual,
       numeroOS: isEstoque ? 'ESTOQUE' : numeroOS,
-      operador: operador,
-      material,
-      larguraOS: largOS,
-      metTotalOS: metTotalOS,
-      metInicialJumbo: metInicialJumbo,
+      operador: operador, material, larguraOS: largOS,
+      metTotalOS: metTotalOS, metInicialJumbo: metInicialJumbo,
       ...metricas,
-      sugestaoEscolhida: null,
-      conjugacaoCompraEscolhida: null,
+      sugestaoEscolhida: null, conjugacaoCompraEscolhida: null,
       statusOperacao: modoAtual === 'compras' ? 'Aguardando Compra' : 'Aguardando',
       motivoPausa: ''
     };
@@ -371,7 +339,6 @@ function App() {
     setNumeroOS('');
   };
 
-  // Função para aplicar a correção do Jumbo Primário diretamente na fila
   const aplicarCorrecaoSetup = (idItem, novaLarguraJumbo) => {
     const novaFila = fila.map(item => {
       if (item.id === idItem) {
@@ -382,6 +349,7 @@ function App() {
       return item;
     });
     setFila(novaFila);
+    setModalSugestoes(null); // Fecha o modal após aplicar
   };
 
   const aplicarConjugacaoCompra = (idItem, opcaoSelecionada) => {
@@ -390,7 +358,7 @@ function App() {
       return item;
     });
     setFila(novaFila);
-    setItemConjugacaoComprasAberto(null);
+    setModalSugestoes(null); // Fecha o modal após aplicar
   };
 
   const selecionarSugestao = (idItem, indexSugestao) => {
@@ -399,6 +367,7 @@ function App() {
       return item;
     });
     setFila(novaFila);
+    setModalSugestoes(null); // Fecha o modal após aplicar
   };
 
   const moverCorte = (index, direcao) => {
@@ -432,11 +401,11 @@ function App() {
   const iniciarAcaoComValidacao = (item) => {
     if (item.modo === 'producao') {
       if (item.statusPerda === '❌ Inviável') {
-        alert('⚠️ CORTE BLOQUEADO: O setup atual gera um descarte fora da meta. Por favor, selecione uma opção válida no estoque antes de iniciar a máquina.');
+        setAlerta({ mensagem: '⚠️ CORTE BLOQUEADO: O setup atual gera um descarte fora da meta. Por favor, selecione uma opção válida no estoque antes de iniciar a máquina.' });
         return;
       }
       if (item.metragemPendenteOS > 0 && item.sugestaoEscolhida === null) {
-        alert(`⚠️ ATENÇÃO: É obrigatório selecionar uma opção em "Jumbos Extras" para concluir a metragem pendente.`);
+        setAlerta({ mensagem: `⚠️ ATENÇÃO: É obrigatório selecionar uma opção em "Jumbos Extras" para concluir a metragem pendente.` });
         return;
       }
       alterarStatusCorte(item.id, 'Em Andamento');
@@ -446,17 +415,236 @@ function App() {
   };
 
   const removerCorte = (idItem) => {
-    if (window.confirm("Tem certeza que deseja excluir este registro da fila?")) {
-      const novaFila = fila.filter(item => item.id !== idItem);
-      setFila(novaFila);
-    }
+    setAlerta({
+      mensagem: "Tem certeza que deseja excluir este registro da fila?",
+      isConfirm: true,
+      onConfirm: () => {
+        const novaFila = fila.filter(item => item.id !== idItem);
+        setFila(novaFila);
+      }
+    });
   };
 
   const limparHistorico = () => {
-    if(window.confirm(`Isso apagará a fila atual de ${modoAtual.toUpperCase()}. Prosseguir?`)) {
-      const novaFila = fila.filter(item => item.modo !== modoAtual);
-      setFila(novaFila);
+    setAlerta({
+      mensagem: `Isso apagará a fila atual de ${modoAtual.toUpperCase()}. Prosseguir?`,
+      isConfirm: true,
+      onConfirm: () => {
+        const novaFila = fila.filter(item => item.modo !== modoAtual);
+        setFila(novaFila);
+      }
+    });
+  };
+
+  // Renderizadores de Modais e Menus
+  const renderAlerta = () => {
+    if (!alerta) return null;
+    return (
+        <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 99999, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+            <div style={{ backgroundColor: '#1e1e1e', padding: '25px', borderRadius: '8px', border: `1px solid ${alerta.isConfirm ? '#ffc107' : '#0056b3'}`, maxWidth: '400px', width: '90%', textAlign: 'center', boxShadow: '0 10px 25px rgba(0,0,0,0.5)' }}>
+                <p style={{ color: '#fff', fontSize: '15px', lineHeight: '1.5', marginBottom: '25px' }}>{alerta.mensagem}</p>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '15px' }}>
+                    {alerta.isConfirm && (
+                        <button onClick={() => setAlerta(null)} style={{ padding: '10px 20px', background: '#444', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>Cancelar</button>
+                    )}
+                    <button onClick={() => { 
+                        if (alerta.onConfirm) alerta.onConfirm(); 
+                        setAlerta(null); 
+                    }} style={{ padding: '10px 20px', background: '#0056b3', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>OK</button>
+                </div>
+            </div>
+        </div>
+    );
+  };
+
+  const renderPrompt = () => {
+    if (!promptAberto) return null;
+    return (
+        <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 99999, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+            <div style={{ backgroundColor: '#1e1e1e', padding: '25px', borderRadius: '8px', border: '1px solid #28a745', maxWidth: '400px', width: '90%', boxShadow: '0 10px 25px rgba(0,0,0,0.5)' }}>
+                <p style={{ color: '#fff', fontSize: '15px', marginBottom: '15px', fontWeight: 'bold' }}>{promptAberto.mensagem}</p>
+                <input 
+                    type={promptAberto.tipo === 'jumbo' ? 'number' : 'text'} 
+                    autoFocus
+                    value={promptValor}
+                    onChange={(e) => setPromptValor(e.target.value)}
+                    style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #444', backgroundColor: '#2d2d2d', color: '#fff', marginBottom: '20px', boxSizing: 'border-box' }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '15px' }}>
+                    <button onClick={() => {
+                        setPromptAberto(null);
+                        if (promptAberto.tipo === 'material') setMaterial(listaMateriais[0] || '');
+                        else if (promptAberto.tipo === 'jumbo') setLarguraJumbo(listaJumbos[0] || '');
+                    }} style={{ padding: '10px 20px', background: '#444', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>Cancelar</button>
+                    
+                    <button onClick={() => {
+                        const valorFormato = promptValor.trim();
+                        if (valorFormato) {
+                            if (promptAberto.tipo === 'material') {
+                                if (!listaMateriais.includes(valorFormato)) setListaMateriais([...listaMateriais, valorFormato]);
+                                setMaterial(valorFormato);
+                            } else if (promptAberto.tipo === 'jumbo') {
+                                const num = Number(valorFormato);
+                                if (!isNaN(num) && num > 0) {
+                                    if (!listaJumbos.includes(num)) setListaJumbos([...listaJumbos, num].sort((a, b) => a - b));
+                                    setLarguraJumbo(num);
+                                } else {
+                                    setLarguraJumbo(listaJumbos[0] || '');
+                                }
+                            }
+                        } else {
+                            if (promptAberto.tipo === 'material') setMaterial(listaMateriais[0] || '');
+                            else if (promptAberto.tipo === 'jumbo') setLarguraJumbo(listaJumbos[0] || '');
+                        }
+                        setPromptAberto(null);
+                    }} style={{ padding: '10px 20px', background: '#28a745', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>Adicionar</button>
+                </div>
+            </div>
+        </div>
+    );
+  };
+
+  const renderizarMenuGestao = () => (
+    <div style={{ position: 'absolute', top: '50px', left: '0px', backgroundColor: '#1e1e1e', border: '1px solid #0056b3', borderRadius: '8px', zIndex: 9999, minWidth: '220px', boxShadow: '0 8px 24px rgba(0,0,0,0.8)' }}>
+        <p style={{ color: '#4da6ff', fontSize: '11px', margin: '15px 15px 10px 15px', fontWeight: 'bold', textTransform: 'uppercase' }}>Exportar Banco ({modoAtual})</p>
+        <button type="button" onClick={() => exportarPeriodo('dia')} style={{ display: 'block', width: '100%', padding: '12px 15px', textAlign: 'left', background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px', borderBottom: '1px solid #444' }}>📅 Produção de Hoje</button>
+        <button type="button" onClick={() => exportarPeriodo('semana')} style={{ display: 'block', width: '100%', padding: '12px 15px', textAlign: 'left', background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px', borderBottom: '1px solid #444' }}>📅 Últimos 7 Dias</button>
+        <button type="button" onClick={() => exportarPeriodo('mes')} style={{ display: 'block', width: '100%', padding: '12px 15px', textAlign: 'left', background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px' }}>📅 Últimos 30 Dias</button>
+    </div>
+  );
+
+  // --- MODAL UNIFICADO DE SUGESTÕES (COMPRAS, BLOQUEIO E EXTRAS) ---
+  const renderizarModalSugestoes = () => {
+    if (!modalSugestoes) return null;
+    
+    const item = fila.find(i => i.id === modalSugestoes.id);
+    if (!item) return null;
+
+    const tipo = modalSugestoes.tipo;
+    let titulo = '';
+    let subtitulo = null;
+    let corPrincipal = '#0056b3';
+    let renderConteudo = null;
+
+    if (tipo === 'compras') {
+        titulo = '🔍 Otimização de Jumbo 1500mm';
+        corPrincipal = '#28a745';
+        subtitulo = <>Pedido original: <strong style={{color: '#fff'}}>{item.qtdBobinasReq} bobinas de {item.larguraOS}mm</strong>.<br/>Selecione uma composição abaixo:</>;
+        
+        renderConteudo = item.opcoesConjugacaoCompras && item.opcoesConjugacaoCompras.length > 0 ? item.opcoesConjugacaoCompras.map((opcao, i) => {
+            const perdaBoa = opcao.perda <= 15;
+            const bobsNecessarios = Math.ceil(item.qtdBobinasReq / opcao.bobsPrincipal);
+            const geracaoSecundaria = bobsNecessarios * opcao.bobsSec;
+
+            return (
+              <button
+                key={i}
+                onClick={() => aplicarConjugacaoCompra(item.id, opcao)}
+                style={{ textAlign: 'left', padding: '15px', backgroundColor: '#2d2d2d', border: `1px solid ${perdaBoa ? '#28a745' : '#ffc107'}`, borderRadius: '6px', cursor: 'pointer', transition: '0.2s' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <span style={{ fontSize: '15px', color: '#fff', fontWeight: 'bold' }}>
+                      {opcao.bobsPrincipal}x {item.larguraOS}mm <span style={{color: '#888'}}>+</span> <span style={{color: '#4da6ff'}}>{opcao.bobsSec}x {opcao.largSec}mm</span>
+                    </span>
+                  </div>
+                  <span style={{ fontSize: '14px', fontWeight: 'bold', color: perdaBoa ? '#28a745' : '#ffc107', backgroundColor: '#1e1e1e', padding: '4px 8px', borderRadius: '4px' }}>
+                    Perda: {opcao.perda}mm
+                  </span>
+                </div>
+                <div style={{ fontSize: '12px', color: '#aaa', borderTop: '1px dashed #555', paddingTop: '8px' }}>
+                  <strong style={{color: '#fff'}}>Simulação:</strong> Para fechar {item.qtdBobinasReq} bobs, você pedirá <strong style={{color: '#28a745'}}>{bobsNecessarios} Jumbos</strong>, que vão gerar de brinde <strong style={{color: '#4da6ff'}}>{geracaoSecundaria} bobs de {opcao.largSec}mm</strong> para o estoque.
+                </div>
+              </button>
+            );
+        }) : <div style={{ color: '#ff6b6b', textAlign: 'center', padding: '20px' }}>Nenhuma conjugação viável encontrada.</div>;
+
+    } else if (tipo === 'bloqueio') {
+        titulo = '🚫 Sugestões para Correção de Setup';
+        corPrincipal = '#dc3545';
+        subtitulo = <>O setup atual gera um descarte inválido. <br/>Clique em uma das opções do estoque abaixo para substituir o jumbo atual e liberar o setup:</>;
+        
+        renderConteudo = item.jumbosIdeaisRecomendados && item.jumbosIdeaisRecomendados.length > 0 ? item.jumbosIdeaisRecomendados.map((sug, i) => {
+            const isIdeal = sug.sobra <= 15;
+            const isStandby = sug.sobra >= 70;
+            const borderColor = isIdeal ? '#28a745' : (isStandby ? '#ffc107' : '#444');
+
+            return (
+              <button
+                key={i}
+                onClick={() => aplicarCorrecaoSetup(item.id, sug.tamanho)}
+                style={{ backgroundColor: '#2d2d2d', border: `1px solid ${borderColor}`, color: '#fff', padding: '15px', cursor: 'pointer', borderRadius: '6px', textAlign: 'left', transition: '0.2s', display: 'flex', flexDirection: 'column', gap: '6px' }}
+                onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#333'}
+                onMouseOut={(e) => e.currentTarget.style.backgroundColor = '#2d2d2d'}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                    <strong style={{ color: '#fff', fontSize: '16px' }}>Aplicar Jumbo {sug.tamanho}mm</strong>
+                    <span style={{ backgroundColor: '#1e1e1e', padding: '4px 8px', borderRadius: '4px', fontSize: '13px', fontWeight: 'bold', color: borderColor }}>
+                        Sobra de {sug.sobra}mm
+                    </span>
+                </div>
+                <div style={{ fontSize: '13px', color: '#bbb' }}>Rendimento do corte: <strong style={{ color: '#4da6ff' }}>{sug.bobs}x {item.larguraOS}mm</strong></div>
+                <div style={{ fontSize: '12px', color: '#888', borderTop: '1px dashed #555', paddingTop: '6px', marginTop: '4px' }}>
+                  Classificação: {sug.classificacao} | Área Útil: {sug.areaUtilSug}m² | Perda Física: {sug.areaPerdaSug}m²
+                </div>
+              </button>
+            );
+         }) : <div style={{ color: '#ff6b6b', textAlign: 'center', padding: '20px' }}>Nenhuma opção viável no estoque.</div>;
+
+    } else if (tipo === 'extras') {
+        titulo = '➕ Sugestões de Jumbos Extras';
+        corPrincipal = '#4da6ff';
+        subtitulo = <>Faltam <strong style={{color: '#ff6b6b'}}>{item.metragemPendenteOS}m</strong> para concluir a O.S. <br/>Clique em um jumbo abaixo para planejar o final da entrega:</>;
+        
+        renderConteudo = item.sugestoesProximoJumbo && item.sugestoesProximoJumbo.length > 0 ? item.sugestoesProximoJumbo.map((sugestao, idx) => {
+            const isIdeal = sugestao.sobra <= 15;
+            const isStandby = sugestao.sobra >= 70;
+            const borderColor = isIdeal ? '#28a745' : (isStandby ? '#ffc107' : '#444');
+            const isSelecionado = item.sugestaoEscolhida === idx;
+
+            return (
+              <button
+                key={idx}
+                onClick={() => selecionarSugestao(item.id, idx)}
+                style={{ backgroundColor: isSelecionado ? '#1a2b3c' : '#2d2d2d', border: `1px solid ${isSelecionado ? '#4da6ff' : borderColor}`, color: '#fff', padding: '15px', cursor: 'pointer', borderRadius: '6px', textAlign: 'left', transition: '0.2s', display: 'flex', flexDirection: 'column', gap: '6px' }}
+                onMouseOver={(e) => { if(!isSelecionado) e.currentTarget.style.backgroundColor = '#333'; }}
+                onMouseOut={(e) => { if(!isSelecionado) e.currentTarget.style.backgroundColor = '#2d2d2d'; }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                    <strong style={{ color: '#fff', fontSize: '15px' }}>
+                       {isSelecionado && <span style={{marginRight: '8px'}}>✅</span>}
+                       Puxar {sugestao.jumbosNecessarios}x Jumbo de {sugestao.tamanhoJumbo}mm
+                    </strong>
+                    <span style={{ backgroundColor: '#1e1e1e', padding: '4px 8px', borderRadius: '4px', fontSize: '13px', fontWeight: 'bold', color: isSelecionado ? '#4da6ff' : borderColor }}>
+                        Sobra lateral: {sugestao.sobra}mm
+                    </span>
+                </div>
+                <div style={{ fontSize: '13px', color: '#bbb' }}>Entrega no Refile: <strong style={{ color: '#4da6ff' }}>{sugestao.jumbosNecessarios * sugestao.bobsPorJumbo} bobs</strong> (+{sugestao.entregaTotal}m lineares)</div>
+                <div style={{ fontSize: '12px', color: '#888', borderTop: '1px dashed #555', paddingTop: '6px', marginTop: '4px' }}>
+                  Status da sobra: {sugestao.tipo} | Área Útil/Jumbo: {sugestao.areaUtilSug}m² | Perda/Jumbo: {sugestao.areaPerdaSug}m²
+                </div>
+              </button>
+            );
+         }) : <div style={{ color: '#ff6b6b', textAlign: 'center', padding: '20px' }}>Sem opções viáveis para fechar metragem.</div>;
     }
+
+    return (
+      <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 10500, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+        <div style={{ backgroundColor: '#1e1e1e', padding: '25px', borderRadius: '8px', width: '90%', maxWidth: '600px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 25px rgba(0,0,0,0.5)', border: `1px solid ${corPrincipal}` }}>
+          
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #444', paddingBottom: '15px', marginBottom: '15px' }}>
+            <h3 style={{ margin: 0, color: corPrincipal }}>{titulo}</h3>
+            <button onClick={() => setModalSugestoes(null)} style={{ background: 'transparent', color: '#dc3545', border: '1px solid #dc3545', padding: '5px 10px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>X</button>
+          </div>
+          
+          <p style={{ color: '#bbb', fontSize: '13px', marginBottom: '15px' }}>{subtitulo}</p>
+
+          <div style={{ overflowY: 'auto', flex: 1, paddingRight: '5px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {renderConteudo}
+          </div>
+        </div>
+      </div>
+    );
   };
 
   const gerarPDF = (dadosParaExportar, tituloArquivo, dataSubtitulo) => {
@@ -464,7 +652,7 @@ function App() {
     doc.setFontSize(16);
     doc.text(`Relatório de ${modoAtual === 'compras' ? 'Compras de Material' : 'Produção - Máquina Revoo'}`, 14, 15);
     doc.setFontSize(10);
-    doc.text(dataSubtitulo, 14, 22);
+    doc.text(dataSubtitulo || `Emissão: ${new Date().toLocaleDateString('pt-BR')}`, 14, 22);
 
     const dadosTabela = dadosParaExportar.map(item => {
       let statusTextoPDF = item.statusOperacao;
@@ -544,78 +732,59 @@ function App() {
     gerarPDF(filaAtiva, `Fila_${modoAtual}_${new Date().toISOString().split('T')[0]}`, `Fila de ${modoAtual.toUpperCase()} - Emissão: ${new Date().toLocaleDateString('pt-BR')}`);
   };
 
-  const renderizarModalConjugacoesCompras = () => {
-    const item = fila.find(i => i.id === itemConjugacaoComprasAberto);
-    if (!item || !item.opcoesConjugacaoCompras) return null;
+  const exportarPeriodo = (periodo) => {
+    const hoje = new Date();
+    let filtrados = historicoGeral.filter(i => i.modo === modoAtual);
+    let subtitulo = '';
 
-    return (
-      <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(0,0,0,0.8)', zIndex: 10500, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-        <div style={{ backgroundColor: '#1e1e1e', padding: '25px', borderRadius: '8px', width: '90%', maxWidth: '600px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', boxShadow: '0 10px 25px rgba(0,0,0,0.5)', border: '1px solid #28a745' }}>
-          
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #444', paddingBottom: '15px', marginBottom: '15px' }}>
-            <h3 style={{ margin: 0, color: '#28a745' }}>🔍 Otimização de Jumbo 1500mm</h3>
-            <button onClick={() => setItemConjugacaoComprasAberto(null)} style={{ background: 'transparent', color: '#dc3545', border: '1px solid #dc3545', padding: '5px 10px', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>X</button>
-          </div>
-          
-          <p style={{ color: '#bbb', fontSize: '13px', marginBottom: '15px' }}>
-            Pedido original: <strong style={{color: '#fff'}}>{item.qtdBobinasReq} bobinas de {item.larguraOS}mm</strong>.<br/>
-            Selecione uma composição abaixo (corte principal + secundário) para reduzir a perda lateral por Jumbo:
-          </p>
+    if (periodo === 'dia') {
+        const strHoje = hoje.toISOString().split('T')[0];
+        filtrados = filtrados.filter(i => i.data === strHoje);
+        subtitulo = `Produção Filtrada: Hoje (${hoje.toLocaleDateString('pt-BR')})`;
+    } else if (periodo === 'semana') {
+        const seteDiasAtras = new Date();
+        seteDiasAtras.setDate(hoje.getDate() - 7);
+        filtrados = filtrados.filter(i => new Date(i.data) >= seteDiasAtras);
+        subtitulo = `Produção Filtrada: Últimos 7 Dias`;
+    } else if (periodo === 'mes') {
+        const trintaDiasAtras = new Date();
+        trintaDiasAtras.setDate(hoje.getDate() - 30);
+        filtrados = filtrados.filter(i => new Date(i.data) >= trintaDiasAtras);
+        subtitulo = `Produção Filtrada: Últimos 30 Dias`;
+    }
 
-          <div style={{ overflowY: 'auto', flex: 1, paddingRight: '5px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {item.opcoesConjugacaoCompras.length > 0 ? item.opcoesConjugacaoCompras.map((opcao, i) => {
-              const perdaBoa = opcao.perda <= 15;
-              const bobsNecessarios = Math.ceil(item.qtdBobinasReq / opcao.bobsPrincipal);
-              const geracaoSecundaria = bobsNecessarios * opcao.bobsSec;
+    if (filtrados.length === 0) {
+      setAlerta({ mensagem: `Nenhum registro de ${modoAtual} encontrado neste período.` });
+      setMenuGestaoAberto(false);
+      return;
+    }
 
-              return (
-                <button
-                  key={i}
-                  onClick={() => aplicarConjugacaoCompra(item.id, opcao)}
-                  style={{ textAlign: 'left', padding: '15px', backgroundColor: '#2d2d2d', border: `1px solid ${perdaBoa ? '#28a745' : '#ffc107'}`, borderRadius: '6px', cursor: 'pointer', transition: '0.2s', position: 'relative' }}
-                  onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#383838'}
-                  onMouseOut={(e) => e.currentTarget.style.backgroundColor = '#2d2d2d'}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontSize: '15px', color: '#fff', fontWeight: 'bold' }}>
-                        {opcao.bobsPrincipal}x {item.larguraOS}mm <span style={{color: '#888'}}>+</span> <span style={{color: '#4da6ff'}}>{opcao.bobsSec}x {opcao.largSec}mm</span>
-                      </span>
-                    </div>
-                    <span style={{ fontSize: '14px', fontWeight: 'bold', color: perdaBoa ? '#28a745' : '#ffc107', backgroundColor: '#1e1e1e', padding: '4px 8px', borderRadius: '4px' }}>
-                      Perda: {opcao.perda}mm
-                    </span>
-                  </div>
-                  
-                  <div style={{ fontSize: '12px', color: '#aaa', borderTop: '1px dashed #555', paddingTop: '8px' }}>
-                    <strong style={{color: '#fff'}}>Simulação de Pedido:</strong> Para fechar {item.qtdBobinasReq} bobs, você pedirá <strong style={{color: '#28a745'}}>{bobsNecessarios} Jumbos</strong>, que vão gerar de brinde <strong style={{color: '#4da6ff'}}>{geracaoSecundaria} bobs de {opcao.largSec}mm</strong> para o estoque.
-                  </div>
-                </button>
-              );
-            }) : (
-              <div style={{ color: '#ff6b6b', textAlign: 'center', padding: '20px' }}>Nenhuma conjugação viável encontrada.</div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
+    gerarPDF(filtrados, `Historico_${modoAtual}_${periodo}`, subtitulo);
+    setMenuGestaoAberto(false);
   };
 
   return (
     <div className="container" style={{ fontFamily: 'sans-serif', padding: '20px', maxWidth: '1500px', margin: '0 auto' }}>
       
+      {/* Componentes de Proteção do Electron (Modais) */}
+      {renderAlerta()}
+      {renderPrompt()}
+
       {/* HEADER E CHAVE DE OPERAÇÃO */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '15px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+          
           <div style={{ position: 'relative' }}>
             <button onClick={() => setMenuGestaoAberto(!menuGestaoAberto)} style={{ background: '#2a2a2a', border: '1px solid #555', color: '#fff', borderRadius: '4px', fontSize: '24px', cursor: 'pointer', padding: '0 12px', height: '40px' }} title="Menu de Gestão">&#8942;</button>
+            {menuGestaoAberto && renderizarMenuGestao()}
           </div>
+          
           <h1 style={{ color: '#f1f1f1', margin: 0 }}>Sistema Revoo - Controle</h1>
         </div>
 
         <div style={{ display: 'flex', gap: '5px', backgroundColor: '#2a2a2a', padding: '6px', borderRadius: '8px', border: '1px solid #444' }}>
-          <button onClick={() => setModoAtual('producao')} style={{ padding: '10px 20px', backgroundColor: modoAtual === 'producao' ? '#0056b3' : 'transparent', color: modoAtual === 'producao' ? '#fff' : '#aaa', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', transition: '0.2s' }}>🏭 Produção Interna</button>
-          <button onClick={() => setModoAtual('compras')} style={{ padding: '10px 20px', backgroundColor: modoAtual === 'compras' ? '#28a745' : 'transparent', color: modoAtual === 'compras' ? '#fff' : '#aaa', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', transition: '0.2s' }}>🛒 Compras / Fornecedor</button>
+          <button onClick={() => {setModoAtual('producao'); setMenuGestaoAberto(false);}} style={{ padding: '10px 20px', backgroundColor: modoAtual === 'producao' ? '#0056b3' : 'transparent', color: modoAtual === 'producao' ? '#fff' : '#aaa', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', transition: '0.2s' }}>🏭 Produção Interna</button>
+          <button onClick={() => {setModoAtual('compras'); setMenuGestaoAberto(false);}} style={{ padding: '10px 20px', backgroundColor: modoAtual === 'compras' ? '#28a745' : 'transparent', color: modoAtual === 'compras' ? '#fff' : '#aaa', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px', transition: '0.2s' }}>🛒 Compras / Fornecedor</button>
         </div>
       </div>
       
@@ -710,7 +879,7 @@ function App() {
             
             <div style={{ display: 'flex', gap: '10px' }}>
               <button onClick={limparHistorico} disabled={filaAtiva.length === 0} style={{ padding: '8px 12px', backgroundColor: filaAtiva.length === 0 ? '#444' : '#dc3545', color: filaAtiva.length === 0 ? '#777' : 'white', border: 'none', borderRadius: '4px', cursor: filaAtiva.length === 0 ? 'not-allowed' : 'pointer', fontWeight: 'bold' }}>Limpar Fila Atual</button>
-              <button onClick={exportarFilaParaPDF} disabled={filaAtiva.length === 0} style={{ padding: '8px 12px', backgroundColor: filaAtiva.length === 0 ? '#444' : '#28a745', color: filaAtiva.length === 0 ? '#777' : 'white', border: 'none', borderRadius: '4px', cursor: filaAtiva.length === 0 ? 'not-allowed' : 'pointer', fontWeight: 'bold' }}>🖨️ Exportar PDF</button>
+              <button onClick={exportarFilaParaPDF} disabled={filaAtiva.length === 0} style={{ padding: '8px 12px', backgroundColor: filaAtiva.length === 0 ? '#444' : '#28a745', color: filaAtiva.length === 0 ? '#777' : 'white', border: 'none', borderRadius: '4px', cursor: filaAtiva.length === 0 ? 'not-allowed' : 'pointer', fontWeight: 'bold' }}>🖨️ Exportar Fila Atual (PDF)</button>
             </div>
           </div>
 
@@ -790,7 +959,7 @@ function App() {
                               </span>
                             </div>
                             <button 
-                              onClick={() => setItemConjugacaoComprasAberto(item.id)}
+                              onClick={() => setModalSugestoes({ id: item.id, tipo: 'compras' })}
                               style={{ marginTop: '10px', width: '100%', padding: '6px', backgroundColor: '#2d2d2d', color: '#fff', border: '1px solid #28a745', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold' }}>
                               🔍 Ver Opções de Conjugação
                             </button>
@@ -901,60 +1070,18 @@ function App() {
                               </strong>
                             )}
                             
-                            {/* Bloco Renderizado Exato: CORTE BLOQUEADO */}
                             {item.statusPerda === '❌ Inviável' && item.jumbosIdeaisRecomendados && item.jumbosIdeaisRecomendados.length > 0 && (
                                <div style={{ marginTop: '10px', padding: '15px', backgroundColor: '#2a1111', border: '1px solid #dc3545', borderRadius: '8px' }}>
-                                  <div style={{ color: '#dc3545', fontWeight: 'bold', fontSize: '14px', marginBottom: '12px', lineHeight: '1.4' }}>
-                                    🚫 CORTE<br/>BLOQUEADO
+                                  <div style={{ color: '#dc3545', fontWeight: 'bold', fontSize: '14px', marginBottom: '8px', lineHeight: '1.4' }}>
+                                    🚫 CORTE BLOQUEADO
                                   </div>
-                                  <span style={{ color: '#e0e0e0', fontSize: '13px', display: 'block', marginBottom: '12px' }}>
-                                    Opções no estoque:
-                                  </span>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                     {item.jumbosIdeaisRecomendados.map((sug, i) => {
-                                        const isIdeal = sug.sobra <= 15;
-                                        const borderColor = isIdeal ? '#ffc107' : '#444';
-                                        
-                                        return (
-                                          <button
-                                            key={i}
-                                            onClick={() => aplicarCorrecaoSetup(item.id, sug.tamanho)}
-                                            style={{
-                                              backgroundColor: '#1e1e1e', 
-                                              border: `1px solid ${borderColor}`, 
-                                              color: '#fff',
-                                              padding: '12px', 
-                                              fontSize: '12px', 
-                                              cursor: 'pointer', 
-                                              borderRadius: '6px',
-                                              textAlign: 'left', 
-                                              transition: '0.2s',
-                                              display: 'flex',
-                                              flexDirection: 'column',
-                                              gap: '4px'
-                                            }}
-                                            onMouseOver={(e) => e.currentTarget.style.borderColor = '#ffc107'}
-                                            onMouseOut={(e) => e.currentTarget.style.borderColor = borderColor}
-                                          >
-                                            <div style={{ color: '#ffc107', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                              <span style={{fontSize: '14px'}}>🔄</span> Aplicar Jumbo
-                                            </div>
-                                            <strong style={{ color: '#fff', fontSize: '14px' }}>{sug.tamanho}mm</strong>
-                                            <strong style={{ color: '#ff6b6b', fontSize: '13px' }}>{sug.bobs}x{item.larguraOS}</strong>
-                                            
-                                            <div style={{ color: '#bbb', marginTop: '2px' }}>
-                                              Sobra de {sug.sobra}mm ({sug.classificacao})
-                                            </div>
-                                            <div style={{ color: '#888' }}>
-                                              Útil: {sug.areaUtilSug}m² | Perda:<br/>{sug.areaPerdaSug}m²
-                                            </div>
-                                          </button>
-                                        );
-                                     })}
-                                  </div>
+                                  <button
+                                      onClick={() => setModalSugestoes({ id: item.id, tipo: 'bloqueio' })}
+                                      style={{ width: '100%', padding: '8px', backgroundColor: '#dc3545', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}>
+                                      🔍 Ver Correções de Setup
+                                  </button>
                                </div>
                             )}
-
                           </td>
                           <td style={{ width: '160px', borderRight: '1px solid #0056b3' }}>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -987,24 +1114,27 @@ function App() {
                           </td>
                           <td style={{ minWidth: '220px' }}>
                             {item.metragemPendenteOS > 0 && item.sugestoesProximoJumbo && item.sugestoesProximoJumbo.length > 0 ? (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '250px', overflowY: 'auto', paddingRight: '5px' }}>
-                                {item.sugestoesProximoJumbo.map((sugestao, idx) => (
-                                  <label key={idx} style={{ display: 'flex', gap: '8px', padding: '10px', border: `1px solid ${item.sugestaoEscolhida === idx ? '#4da6ff' : '#444'}`, borderRadius: '6px', cursor: 'pointer', backgroundColor: item.sugestaoEscolhida === idx ? '#1a2b3c' : '#252525' }}>
-                                    <input 
-                                      type="radio" 
-                                      name={`sugestao-${item.id}`} 
-                                      checked={item.sugestaoEscolhida === idx} 
-                                      onChange={() => selecionarSugestao(item.id, idx)} 
-                                      style={{ marginTop: '3px' }}
-                                    />
-                                    <div style={{ display: 'flex', flexDirection: 'column', fontSize: '11px' }}>
-                                      <strong style={{ color: '#fff', fontSize: '12px' }}>Puxar {sugestao.jumbosNecessarios}x Jumbo {sugestao.tamanhoJumbo}mm</strong>
-                                      <span style={{ color: '#aaa', marginTop: '4px' }}><strong style={{color: '#fff'}}>{sugestao.jumbosNecessarios}x{sugestao.bobsPorJumbo}</strong> (Entrega linear: +{sugestao.entregaTotal}m)</span>
-                                      <span style={{ color: '#aaa' }}>Área Útil/Jumbo: {sugestao.areaUtilSug}m² | Perda/Jumbo: {sugestao.areaPerdaSug}m²</span>
-                                      <span style={{ color: '#aaa', marginTop: '2px' }}>Sobra lateral: {sugestao.sobra}mm ({sugestao.tipo})</span>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                {item.sugestaoEscolhida !== null ? (
+                                    <div style={{ padding: '10px', backgroundColor: '#1a2b3c', border: '1px solid #4da6ff', borderRadius: '6px' }}>
+                                        <strong style={{ color: '#fff', fontSize: '12px', display: 'block', marginBottom: '4px' }}>✅ Extra Selecionado:</strong>
+                                        <div style={{ fontSize: '11px', color: '#bbb' }}>
+                                            Puxar <strong style={{color: '#fff'}}>{item.sugestoesProximoJumbo[item.sugestaoEscolhida].jumbosNecessarios}x {item.sugestoesProximoJumbo[item.sugestaoEscolhida].tamanhoJumbo}mm</strong><br/>
+                                            (Entrega: +{item.sugestoesProximoJumbo[item.sugestaoEscolhida].entregaTotal}m)
+                                        </div>
+                                        <button
+                                            onClick={() => setModalSugestoes({ id: item.id, tipo: 'extras' })}
+                                            style={{ marginTop: '8px', width: '100%', padding: '6px', backgroundColor: '#2d2d2d', color: '#fff', border: '1px solid #4da6ff', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold' }}>
+                                            ✏️ Alterar Jumbo Extra
+                                        </button>
                                     </div>
-                                  </label>
-                                ))}
+                                ) : (
+                                    <button
+                                        onClick={() => setModalSugestoes({ id: item.id, tipo: 'extras' })}
+                                        style={{ width: '100%', padding: '10px', backgroundColor: '#2d2d2d', color: '#4da6ff', border: '1px solid #4da6ff', borderRadius: '4px', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}>
+                                        🔍 Ver Opções P/ Fechar O.S.
+                                    </button>
+                                )}
                               </div>
                             ) : (
                               <span style={{ color: '#888', fontStyle: 'italic' }}>
@@ -1023,7 +1153,7 @@ function App() {
         </section>
       </div>
 
-      {itemConjugacaoComprasAberto && renderizarModalConjugacoesCompras()}
+      {renderizarModalSugestoes()}
 
     </div>
   );
