@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import './App.css';
@@ -17,7 +17,7 @@ function App() {
   ];
   const defaultJumbos = [200, 222, 300, 400, 500, 750, 800, 1000];
 
-  // Persistência de Dados Blindada contra Falhas no Electron
+  // Persistência de Dados (Salvamento Automático em Tempo Real)
   const [listaMateriais, setListaMateriais] = useState(() => {
     try {
       const materiaisSalvos = localStorage.getItem('revoo_materiais_v3');
@@ -56,7 +56,7 @@ function App() {
     } catch (e) { return []; }
   });
 
-  // Salvar estados no LocalStorage com proteção
+  // Salvar estados no LocalStorage com proteção (O Auto-Save)
   useEffect(() => { try { localStorage.setItem('revoo_materiais_v3', JSON.stringify(listaMateriais)); } catch(e){} }, [listaMateriais]);
   useEffect(() => { try { localStorage.setItem('revoo_jumbos_v3', JSON.stringify(listaJumbos)); } catch(e){} }, [listaJumbos]);
   useEffect(() => { try { localStorage.setItem('revoo_fila_v3', JSON.stringify(fila)); } catch(e){} }, [fila]);
@@ -98,19 +98,74 @@ function App() {
 
   // Variáveis de Modais Nativos e Menus
   const [menuGestaoAberto, setMenuGestaoAberto] = useState(false);
-  
-  // NOVA VARIÁVEL CENTRALIZADA PARA TODOS OS MODAIS DE SUGESTÃO
-  const [modalSugestoes, setModalSugestoes] = useState(null); // formato: { id: string, tipo: 'compras' | 'bloqueio' | 'extras' }
-  
+  const [modalSugestoes, setModalSugestoes] = useState(null); 
   const [alerta, setAlerta] = useState(null);
   const [promptAberto, setPromptAberto] = useState(null);
   const [promptValor, setPromptValor] = useState('');
+
+  // Novas variáveis para Exportação de Data Customizada e Recebimento
+  const [modalFiltroData, setModalFiltroData] = useState(false);
+  const [dataInicioFiltro, setDataInicioFiltro] = useState(dataAtual);
+  const [dataFimFiltro, setDataFimFiltro] = useState(dataAtual);
+  
+  const [itemParaReceber, setItemParaReceber] = useState(null);
+  const [dataEntregaInput, setDataEntregaInput] = useState(dataAtual);
+
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (!larguraJumbo && listaJumbos.length > 0) setLarguraJumbo(listaJumbos[0]);
   }, [listaJumbos, larguraJumbo]);
 
   const filaAtiva = fila.filter(item => item.modo === modoAtual);
+
+  // --- SISTEMA DE BACKUP MANUAL EM ARQUIVO ---
+  const exportarBackup = () => {
+    const backupData = {
+      materiais: listaMateriais,
+      jumbos: listaJumbos,
+      fila: fila,
+      historico: historicoGeral,
+      dataExportacao: new Date().toISOString()
+    };
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData));
+    const downloadAnchorNode = document.createElement('a');
+    downloadAnchorNode.setAttribute("href", dataStr);
+    downloadAnchorNode.setAttribute("download", `Revoo_Backup_Local_${new Date().toISOString().split('T')[0]}.json`);
+    document.body.appendChild(downloadAnchorNode);
+    downloadAnchorNode.click();
+    downloadAnchorNode.remove();
+    setMenuGestaoAberto(false);
+    setAlerta({ mensagem: "✅ Backup salvo com sucesso no seu computador! Guarde este arquivo em um pen drive ou nuvem." });
+  };
+
+  const triggerImportarBackup = () => {
+    if (fileInputRef.current) fileInputRef.current.click();
+    setMenuGestaoAberto(false);
+  };
+
+  const processarImportacaoBackup = (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const dados = JSON.parse(e.target.result);
+        if (dados.materiais) setListaMateriais(dados.materiais);
+        if (dados.jumbos) setListaJumbos(dados.jumbos);
+        if (dados.fila) setFila(dados.fila);
+        if (dados.historico) setHistoricoGeral(dados.historico);
+        
+        setAlerta({ mensagem: "🔄 Sistema restaurado com sucesso a partir do backup!" });
+      } catch (error) {
+        setAlerta({ mensagem: "❌ Erro ao ler o arquivo. O arquivo pode estar corrompido ou não é um backup válido da Revoo." });
+      }
+    };
+    reader.readAsText(file);
+    event.target.value = null; // Reseta o input
+  };
+  // ------------------------------------------
 
   const handleMaterialChange = (e) => {
     const valorSelecionado = e.target.value;
@@ -148,7 +203,7 @@ function App() {
   const excluirJumboSelecionado = () => {
     if (!larguraJumbo || larguraJumbo === 'adicionar_novo') return;
     setAlerta({
-      mensagem: `Tem certeza que deseja apagar o jumbo de ${larguraJumbo}mm do banco de dados? Ele não aparecerá mais nas sugestões.`,
+      mensagem: `Tem certeza que deseja apagar o jumbo de ${larguraJumbo}mm do banco de dados?`,
       isConfirm: true,
       onConfirm: () => {
         const novaLista = listaJumbos.filter(jumbo => jumbo !== Number(larguraJumbo));
@@ -330,7 +385,8 @@ function App() {
       ...metricas,
       sugestaoEscolhida: null, conjugacaoCompraEscolhida: null,
       statusOperacao: modoAtual === 'compras' ? 'Aguardando Compra' : 'Aguardando',
-      motivoPausa: ''
+      motivoPausa: '',
+      dataEntrega: null // Novo campo
     };
 
     setFila([...fila, novaConjugacao]);
@@ -349,7 +405,7 @@ function App() {
       return item;
     });
     setFila(novaFila);
-    setModalSugestoes(null); // Fecha o modal após aplicar
+    setModalSugestoes(null);
   };
 
   const aplicarConjugacaoCompra = (idItem, opcaoSelecionada) => {
@@ -358,7 +414,7 @@ function App() {
       return item;
     });
     setFila(novaFila);
-    setModalSugestoes(null); // Fecha o modal após aplicar
+    setModalSugestoes(null);
   };
 
   const selecionarSugestao = (idItem, indexSugestao) => {
@@ -367,7 +423,7 @@ function App() {
       return item;
     });
     setFila(novaFila);
-    setModalSugestoes(null); // Fecha o modal após aplicar
+    setModalSugestoes(null);
   };
 
   const moverCorte = (index, direcao) => {
@@ -390,9 +446,12 @@ function App() {
     setFila(novaFila);
   };
 
-  const alterarStatusCorte = (id, novoStatus, motivo = '') => {
+  // Modificado para aceitar data de entrega opcional
+  const alterarStatusCorte = (id, novoStatus, motivo = '', dataEntrega = null) => {
     const novaFila = fila.map(item => {
-      if (item.id === id) return { ...item, statusOperacao: novoStatus, motivoPausa: motivo };
+      if (item.id === id) {
+          return { ...item, statusOperacao: novoStatus, motivoPausa: motivo, dataEntrega: dataEntrega || item.dataEntrega };
+      }
       return item;
     });
     setFila(novaFila);
@@ -504,16 +563,74 @@ function App() {
     );
   };
 
+  const renderPromptRecebimento = () => {
+    if (!itemParaReceber) return null;
+    return (
+        <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 99999, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+            <div style={{ backgroundColor: '#1e1e1e', padding: '25px', borderRadius: '8px', border: '1px solid #0056b3', maxWidth: '400px', width: '90%', boxShadow: '0 10px 25px rgba(0,0,0,0.5)' }}>
+                <p style={{ color: '#fff', fontSize: '15px', marginBottom: '15px', fontWeight: 'bold' }}>Informe a Data de Entrega do Material:</p>
+                <input 
+                    type="date" 
+                    value={dataEntregaInput}
+                    onChange={(e) => setDataEntregaInput(e.target.value)}
+                    style={{ width: '100%', padding: '10px', borderRadius: '4px', border: '1px solid #444', backgroundColor: '#2d2d2d', color: '#fff', marginBottom: '20px', boxSizing: 'border-box' }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '15px' }}>
+                    <button onClick={() => setItemParaReceber(null)} style={{ padding: '10px 20px', background: '#444', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>Cancelar</button>
+                    <button onClick={() => {
+                        alterarStatusCorte(itemParaReceber, 'Concluído', '', dataEntregaInput);
+                        setItemParaReceber(null);
+                    }} style={{ padding: '10px 20px', background: '#0056b3', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>Confirmar Recebimento</button>
+                </div>
+            </div>
+        </div>
+    );
+  };
+
+  const renderModalFiltroData = () => {
+    if (!modalFiltroData) return null;
+    return (
+        <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 10500, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+            <div style={{ backgroundColor: '#1e1e1e', padding: '25px', borderRadius: '8px', border: '1px solid #4da6ff', maxWidth: '400px', width: '90%', boxShadow: '0 10px 25px rgba(0,0,0,0.5)' }}>
+                <h3 style={{ color: '#4da6ff', margin: '0 0 15px 0' }}>📅 Exportar Período Específico</h3>
+                
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', marginBottom: '20px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <label style={{ fontSize: '13px', color: '#bbb', marginBottom: '5px' }}>Data Inicial:</label>
+                        <input type="date" value={dataInicioFiltro} onChange={(e) => setDataInicioFiltro(e.target.value)} style={{ padding: '10px', borderRadius: '4px', border: '1px solid #444', backgroundColor: '#2d2d2d', color: '#fff' }} />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <label style={{ fontSize: '13px', color: '#bbb', marginBottom: '5px' }}>Data Final:</label>
+                        <input type="date" value={dataFimFiltro} onChange={(e) => setDataFimFiltro(e.target.value)} style={{ padding: '10px', borderRadius: '4px', border: '1px solid #444', backgroundColor: '#2d2d2d', color: '#fff' }} />
+                    </div>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                    <button onClick={() => setModalFiltroData(false)} style={{ padding: '10px 15px', background: '#444', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>Cancelar</button>
+                    <button onClick={() => {
+                        exportarPeriodoPersonalizado();
+                        setModalFiltroData(false);
+                    }} style={{ padding: '10px 15px', background: '#4da6ff', color: '#000', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>🖨️ Gerar PDF</button>
+                </div>
+            </div>
+        </div>
+    );
+  };
+
   const renderizarMenuGestao = () => (
-    <div style={{ position: 'absolute', top: '50px', left: '0px', backgroundColor: '#1e1e1e', border: '1px solid #0056b3', borderRadius: '8px', zIndex: 9999, minWidth: '220px', boxShadow: '0 8px 24px rgba(0,0,0,0.8)' }}>
-        <p style={{ color: '#4da6ff', fontSize: '11px', margin: '15px 15px 10px 15px', fontWeight: 'bold', textTransform: 'uppercase' }}>Exportar Banco ({modoAtual})</p>
-        <button type="button" onClick={() => exportarPeriodo('dia')} style={{ display: 'block', width: '100%', padding: '12px 15px', textAlign: 'left', background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px', borderBottom: '1px solid #444' }}>📅 Produção de Hoje</button>
+    <div style={{ position: 'absolute', top: '50px', left: '0px', backgroundColor: '#1e1e1e', border: '1px solid #0056b3', borderRadius: '8px', zIndex: 9999, minWidth: '240px', boxShadow: '0 8px 24px rgba(0,0,0,0.8)' }}>
+        <p style={{ color: '#4da6ff', fontSize: '11px', margin: '15px 15px 10px 15px', fontWeight: 'bold', textTransform: 'uppercase' }}>Exportar Dados ({modoAtual})</p>
+        <button type="button" onClick={() => exportarPeriodo('dia')} style={{ display: 'block', width: '100%', padding: '12px 15px', textAlign: 'left', background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px', borderBottom: '1px solid #444' }}>📅 Hoje</button>
         <button type="button" onClick={() => exportarPeriodo('semana')} style={{ display: 'block', width: '100%', padding: '12px 15px', textAlign: 'left', background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px', borderBottom: '1px solid #444' }}>📅 Últimos 7 Dias</button>
-        <button type="button" onClick={() => exportarPeriodo('mes')} style={{ display: 'block', width: '100%', padding: '12px 15px', textAlign: 'left', background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px' }}>📅 Últimos 30 Dias</button>
+        <button type="button" onClick={() => exportarPeriodo('mes')} style={{ display: 'block', width: '100%', padding: '12px 15px', textAlign: 'left', background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px', borderBottom: '1px solid #444' }}>📅 Últimos 30 Dias</button>
+        <button type="button" onClick={() => { setMenuGestaoAberto(false); setModalFiltroData(true); }} style={{ display: 'block', width: '100%', padding: '12px 15px', textAlign: 'left', background: 'transparent', border: 'none', color: '#4da6ff', cursor: 'pointer', fontSize: '13px', borderBottom: '1px solid #444', fontWeight: 'bold' }}>🗓️ Escolher Período...</button>
+        
+        <p style={{ color: '#ffc107', fontSize: '11px', margin: '15px 15px 10px 15px', fontWeight: 'bold', textTransform: 'uppercase' }}>Gestão & Segurança</p>
+        <button type="button" onClick={exportarBackup} style={{ display: 'block', width: '100%', padding: '12px 15px', textAlign: 'left', background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px', borderBottom: '1px solid #444' }}>💾 Salvar Backup Local</button>
+        <button type="button" onClick={triggerImportarBackup} style={{ display: 'block', width: '100%', padding: '12px 15px', textAlign: 'left', background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontSize: '13px' }}>📂 Restaurar Backup...</button>
     </div>
   );
 
-  // --- MODAL UNIFICADO DE SUGESTÕES (COMPRAS, BLOQUEIO E EXTRAS) ---
   const renderizarModalSugestoes = () => {
     if (!modalSugestoes) return null;
     
@@ -657,6 +774,9 @@ function App() {
     const dadosTabela = dadosParaExportar.map(item => {
       let statusTextoPDF = item.statusOperacao;
       if (item.statusOperacao === 'Pausado') statusTextoPDF = `Pausado: ${item.motivoPausa}`;
+      if (item.statusOperacao === 'Concluído' && item.modo === 'compras' && item.dataEntrega) {
+          statusTextoPDF = `✅ Entregue em: ${item.dataEntrega.split('-').reverse().join('/')}`;
+      }
 
       if (item.modo === 'compras') {
         const conf = item.conjugacaoCompraEscolhida;
@@ -763,12 +883,57 @@ function App() {
     setMenuGestaoAberto(false);
   };
 
+  const exportarPeriodoPersonalizado = () => {
+    if (!dataInicioFiltro || !dataFimFiltro) {
+        setAlerta({ mensagem: "Selecione as datas de início e fim." });
+        return;
+    }
+
+    const dataIni = new Date(dataInicioFiltro);
+    const dataFim = new Date(dataFimFiltro);
+    
+    // Zera os horários para evitar problemas de fuso
+    dataIni.setHours(0,0,0,0);
+    dataFim.setHours(23,59,59,999);
+
+    if (dataIni > dataFim) {
+        setAlerta({ mensagem: "A data inicial não pode ser maior que a data final." });
+        return;
+    }
+
+    const filtrados = historicoGeral.filter(i => {
+        if (i.modo !== modoAtual) return false;
+        const itemData = new Date(i.data);
+        itemData.setHours(12,0,0,0);
+        return itemData >= dataIni && itemData <= dataFim;
+    });
+
+    if (filtrados.length === 0) {
+      setAlerta({ mensagem: `Nenhum registro encontrado entre ${dataInicioFiltro.split('-').reverse().join('/')} e ${dataFimFiltro.split('-').reverse().join('/')}.` });
+      return;
+    }
+
+    const sub = `Período: ${dataInicioFiltro.split('-').reverse().join('/')} a ${dataFimFiltro.split('-').reverse().join('/')}`;
+    gerarPDF(filtrados, `Historico_${modoAtual}_Custom`, sub);
+  };
+
   return (
     <div className="container" style={{ fontFamily: 'sans-serif', padding: '20px', maxWidth: '1500px', margin: '0 auto' }}>
       
+      {/* Input Oculto para Importar Backup */}
+      <input 
+        type="file" 
+        accept=".json" 
+        ref={fileInputRef} 
+        style={{ display: 'none' }} 
+        onChange={processarImportacaoBackup} 
+      />
+
       {/* Componentes de Proteção do Electron (Modais) */}
       {renderAlerta()}
       {renderPrompt()}
+      {renderModalFiltroData()}
+      {renderPromptRecebimento()}
 
       {/* HEADER E CHAVE DE OPERAÇÃO */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '15px' }}>
@@ -983,7 +1148,7 @@ function App() {
                               {item.statusOperacao === 'Pedido Feito' && (
                                 <>
                                   <span style={{ color: '#4da6ff', fontWeight: 'bold' }}>📦 Aguardando Entrega</span>
-                                  <button onClick={() => alterarStatusCorte(item.id, 'Concluído')} style={{ backgroundColor: '#0056b3', color: 'white', border: 'none', padding: '8px', cursor: 'pointer', borderRadius: '4px', fontWeight: 'bold' }}>✔️ Marcar Recebido</button>
+                                  <button onClick={() => { setItemParaReceber(item.id); setDataEntregaInput(dataAtual); }} style={{ backgroundColor: '#0056b3', color: 'white', border: 'none', padding: '8px', cursor: 'pointer', borderRadius: '4px', fontWeight: 'bold' }}>✔️ Marcar Recebido</button>
                                   <select onChange={(e) => { if(e.target.value) alterarStatusCorte(item.id, 'Pausado', e.target.value); }} value="" style={{ padding: '6px', border: '1px solid #dc3545', borderRadius: '4px', color: '#ff6b6b', backgroundColor: '#2d2d2d', fontWeight: 'bold', cursor: 'pointer' }}>
                                     <option value="" disabled>🛑 Relatar Problema...</option>
                                     <option value="FALTA ESTOQUE FORNECEDOR">Falta de Estoque Forn.</option>
@@ -994,6 +1159,7 @@ function App() {
                               {item.statusOperacao === 'Concluído' && (
                                 <>
                                   <span style={{ color: '#28a745', fontWeight: 'bold', fontSize: '14px' }}>✅ Finalizado</span>
+                                  {item.dataEntrega && <span style={{ color: '#aaa', fontSize: '11px', display: 'block', textAlign: 'center' }}>Entregue: {item.dataEntrega.split('-').reverse().join('/')}</span>}
                                   <button onClick={() => alterarStatusCorte(item.id, 'Pedido Feito')} style={{ backgroundColor: '#444', color: '#fff', border: '1px solid #666', padding: '4px', cursor: 'pointer', borderRadius: '4px', fontSize: '10px' }}>↩️ Reabrir</button>
                                 </>
                               )}
