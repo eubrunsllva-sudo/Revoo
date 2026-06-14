@@ -4,7 +4,7 @@ import autoTable from 'jspdf-autotable';
 import * as pdfjsLib from 'pdfjs-dist';
 import './App.css';
 
-// --- CORREÇÃO DEFINITIVA DO WORKER (Versão Fixada - Código 2) ---
+// --- CORREÇÃO DEFINITIVA DO WORKER ---
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 
 // --- BANCO DE DADOS DE ESTOQUE INICIAL ---
@@ -201,20 +201,18 @@ function App() {
   const [operador, setOperador] = useState('');
   const [material, setMaterial] = useState(listaMateriais[0] || '');
   
-  // --- NOVOS CAMPOS PARA SETUP MANUAL DE ATÉ 3 LARGURAS ---
   const [larguraOS, setLarguraOS] = useState('');
-  const [qtdEixo1, setQtdEixo1] = useState(''); // Qtd de bobinas no eixo da Largura 1
+  const [qtdEixo1, setQtdEixo1] = useState('');
   const [larguraOS2, setLarguraOS2] = useState('');
   const [qtdEixo2, setQtdEixo2] = useState('');
   const [larguraOS3, setLarguraOS3] = useState('');
   const [qtdEixo3, setQtdEixo3] = useState('');
 
   const [metragemTotalOS, setMetragemTotalOS] = useState('');
-  const [quantidadeBobinas, setQuantidadeBobinas] = useState(''); // Usado como total pedido
+  const [quantidadeBobinas, setQuantidadeBobinas] = useState('');
   const [larguraJumbo, setLarguraJumbo] = useState(listaJumbos[0] || '');
   const [metragemInicialJumbo, setMetragemInicialJumbo] = useState('1000');
 
-  // --- MODO TUBETES ---
   const materialSeguro = String(material || '').toLowerCase();
   const isModoTubete = materialSeguro.includes('tubet') || materialSeguro.includes('tubo');
   
@@ -554,11 +552,18 @@ function App() {
     const bobinasPorCorte = Math.floor(largJumbo / largOS);
     if (bobinasPorCorte < 1) return { erro: "Largura solicitada maior que o Jumbo." };
 
-    let producaoTotalUtil = 0; let metragemPendenteOS = 0;
+    let producaoTotalUtil = 0; let metragemPendenteOS = 0; let jumbosBaseNecessarios = 1;
+
+    // CORREÇÃO: O sistema agora calcula a carga total de Jumbos automaticamente para bater a OS.
     if (modoApp === 'producao') {
-      producaoTotalUtil = bobinasPorCorte * metInicialJumbo;
-      metragemPendenteOS = metTotalOS - producaoTotalUtil;
-      if (metragemPendenteOS < 0) metragemPendenteOS = 0;
+        const rendimentoLinearPorJumbo = bobinasPorCorte * metInicialJumbo;
+        if (metTotalOS > 0 && rendimentoLinearPorJumbo > 0) {
+            jumbosBaseNecessarios = Math.ceil(metTotalOS / rendimentoLinearPorJumbo);
+        }
+        producaoTotalUtil = jumbosBaseNecessarios * rendimentoLinearPorJumbo;
+        // Metragem pendente será 0 pois arredondamos a quantidade de jumbos para cima.
+        metragemPendenteOS = metTotalOS - producaoTotalUtil;
+        if (metragemPendenteOS < 0) metragemPendenteOS = 0;
     }
 
     const sobraRefileLargura = largJumbo - (bobinasPorCorte * largOS);
@@ -615,6 +620,9 @@ function App() {
         });
         jumbosIdeaisRecomendados.sort((a, b) => a.sobra - b.sobra);
       }
+      
+      // Essa lógica de "sugestoesProximoJumbo" agora quase não será acionada,
+      // visto que metragemPendenteOS será 0 com o auto-cálculo da quantidade de Jumbos Base.
       if (metragemPendenteOS > 0) {
         arrayJumbosDisponiveis.forEach(tamanho => {
           const bobsSugestao = Math.floor(tamanho / largOS);
@@ -628,7 +636,7 @@ function App() {
         });
       }
     }
-    return { bobinasPorCorte, producaoTotalUtil, metragemPendenteOS, sobraRefileLargura, areaTotalJumbo, areaUnitaria, areaUtilTotal, areaPerdaRefile, statusPerda, corStatus, infoEstoque, jumbosIdeaisRecomendados, sugestoesProximoJumbo, combinacoesRecomendadas, larguraJumbo: largJumbo, qtdBobinasReq: qtdBobinasReq };
+    return { bobinasPorCorte, producaoTotalUtil, metragemPendenteOS, jumbosBaseNecessarios, sobraRefileLargura, areaTotalJumbo, areaUnitaria, areaUtilTotal, areaPerdaRefile, statusPerda, corStatus, infoEstoque, jumbosIdeaisRecomendados, sugestoesProximoJumbo, combinacoesRecomendadas, larguraJumbo: largJumbo, qtdBobinasReq: qtdBobinasReq };
   };
 
   const gerarIdUnico = () => Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
@@ -648,16 +656,11 @@ function App() {
     const largOS = parseFloat(larguraOS); const metInicialJumbo = parseFloat(metragemInicialJumbo);
     if (isNaN(largOS) || largOS <= 0) return;
     
-    const metTotalOS = modoAtual === 'producao' ? parseFloat(metragemTotalOS) : 0; 
-    const qtdBobinasReq = parseInt(quantidadeBobinas, 10) || 0;
+    let metTotalOS = modoAtual === 'producao' ? parseFloat(metragemTotalOS) : 0; 
+    let qtdBobinasReq = parseInt(quantidadeBobinas, 10) || 0;
     const largJumbo = modoAtual === 'compras' ? 1500 : parseFloat(larguraJumbo); 
     const jumbosParaCalculo = modoAtual === 'compras' ? [1500] : listaJumbos;
     
-    // Gera as métricas baseadas apenas na Largura Principal (para gerar as sugestões padrão)
-    const metricas = calcularMetricasDoCorte(largOS, metTotalOS, largJumbo, metInicialJumbo, jumbosParaCalculo, modoAtual, qtdBobinasReq);
-    if (metricas.erro) { setAlerta({ mensagem: `Erro: ${metricas.erro}` }); return; }
-
-    // Verifica se o operador informou quantidades manuais ou larguras adicionais (Cortes 2 e 3)
     let l2 = parseFloat(larguraOS2) || 0;
     let q2 = parseInt(qtdEixo2, 10) || 0;
     let l3 = parseFloat(larguraOS3) || 0;
@@ -668,15 +671,38 @@ function App() {
 
     if (!isNaN(q1) || (l2 > 0 && q2 > 0) || (l3 > 0 && q3 > 0)) {
         if (isNaN(q1)) {
-            // Se o operador não digitou a Qtd 1, o sistema calcula o que couber com base no espaço que restou
             q1 = Math.floor((largJumbo - (l2 * q2) - (l3 * q3)) / largOS);
             if (q1 < 0) q1 = 0;
         }
 
         let totalSomaSetup = (largOS * q1) + (l2 * q2) + (l3 * q3);
+
+        // CORREÇÃO CRÍTICA: Impedindo o bloqueio do sistema.
+        // Se a quantidade solicitada fisicamente ultrapassar a largura do Jumbo,
+        // o sistema agora entende que o usuário está digitando a DEMANDA TOTAL DE BOBINAS.
+        // Ele auto-calcula os jumbos necessários para essa demanda em vez de mostrar erro e barrar.
         if (totalSomaSetup > largJumbo) {
-            setAlerta({ mensagem: `❌ O setup manual somado (${totalSomaSetup}mm) ultrapassa a largura total do Jumbo (${largJumbo}mm). Verifique as quantidades.` });
-            return;
+            const jumbosReqCalculado = Math.ceil(totalSomaSetup / largJumbo);
+
+            // Transfere o valor da demanda para os campos primários caso não tenham sido preenchidos
+            if (modoAtual === 'compras' && qtdBobinasReq === 0) {
+                qtdBobinasReq = q1; 
+            } else if (modoAtual === 'producao' && (isNaN(metTotalOS) || metTotalOS === 0)) {
+                metTotalOS = q1 * metInicialJumbo;
+            }
+
+            // Normaliza a montagem para caber na física de apenas 1 rolo jumbo de forma proporcional
+            q1 = Math.floor(q1 / jumbosReqCalculado) || 1;
+            q2 = Math.floor(q2 / jumbosReqCalculado) || 0;
+            q3 = Math.floor(q3 / jumbosReqCalculado) || 0;
+
+            // Recalcula pra validar, caso algum arredondamento extrapole a largura, volta pro fit máximo
+            let novoSoma = (largOS * q1) + (l2 * q2) + (l3 * q3);
+            if (novoSoma > largJumbo) {
+                q1 = Math.floor(largJumbo / largOS);
+                q2 = 0; q3 = 0;
+            }
+            totalSomaSetup = (largOS * q1) + (l2 * q2) + (l3 * q3);
         }
 
         let perdaManual = largJumbo - totalSomaSetup;
@@ -691,38 +717,34 @@ function App() {
         };
     }
 
+    // Chama o cálculo das métricas agora passando possivelmente dados reajustados para salvar a OS.
+    const metricas = calcularMetricasDoCorte(largOS, metTotalOS, largJumbo, metInicialJumbo, jumbosParaCalculo, modoAtual, qtdBobinasReq);
+    if (metricas.erro) { setAlerta({ mensagem: `Erro: ${metricas.erro}` }); return; }
+
     const novaConjugacao = { 
         id: gerarIdUnico(), modo: modoAtual, data: dataAtual, hora: horaAtual, tipoRegistro: 'padrao', 
         numeroOS: isEstoque ? 'ESTOQUE' : numeroOS, operador, material, larguraOS: largOS, metTotalOS, metInicialJumbo, 
         ...metricas, 
         sugestaoEscolhida: null, 
-        conjugacaoEscolhida: conjugacaoManual, // Se houver montagem manual, ela já assume como a conjugação escolhida automaticamente
+        conjugacaoEscolhida: conjugacaoManual, 
         statusOperacao: modoAtual === 'compras' ? 'Aguardando Compra' : 'Aguardando', 
         motivoPausa: '', dataEntrega: null 
     };
 
-    // Ajusta as métricas totais se o setup manual já entrou como escolhido
     if (conjugacaoManual && modoAtual === 'producao') {
-        const novaProdTotalUtil = conjugacaoManual.bobsPrincipal * metInicialJumbo;
+        const rendimentoLinearPorJumbo = conjugacaoManual.bobsPrincipal * metInicialJumbo;
+        let jumbosBase = 1;
+        if (metTotalOS > 0 && rendimentoLinearPorJumbo > 0) {
+            jumbosBase = Math.ceil(metTotalOS / rendimentoLinearPorJumbo);
+        }
+        const novaProdTotalUtil = jumbosBase * rendimentoLinearPorJumbo;
         let novaPendencia = metTotalOS - novaProdTotalUtil;
         if (novaPendencia < 0) novaPendencia = 0;
 
-        let novasSugestoes = [];
-        if (novaPendencia > 0) {
-            listaJumbos.forEach(tamanho => {
-                const bobsSugestao = Math.floor(tamanho / largOS);
-                if (bobsSugestao > 0) {
-                    const sobra = tamanho - (bobsSugestao * largOS);
-                    const gerado = bobsSugestao * metInicialJumbo;
-                    const jNecessarios = Math.ceil(novaPendencia / gerado);
-                    let tipo = sobra === 0 ? '⭐ Zero Perda' : (sobra <= 15 ? '✅ Ideal' : (sobra >= 70 ? '⚠️ Standby' : '❌ Inviável'));
-                    novasSugestoes.push({ tamanhoJumbo: tamanho, jumbosNecessarios: jNecessarios, entregaTotal: jNecessarios * gerado, sobra, tipo, bobsPorJumbo: bobsSugestao, areaUtilSug: (bobsSugestao * parseFloat(metricas.areaUnitaria)).toFixed(2), areaPerdaSug: (((tamanho / 1000) * metInicialJumbo) - (bobsSugestao * parseFloat(metricas.areaUnitaria))).toFixed(2) });
-                }
-            });
-        }
+        novaConjugacao.jumbosBaseNecessarios = jumbosBase;
         novaConjugacao.producaoTotalUtil = novaProdTotalUtil;
         novaConjugacao.metragemPendenteOS = novaPendencia;
-        novaConjugacao.sugestoesProximoJumbo = novasSugestoes;
+        novaConjugacao.sugestoesProximoJumbo = []; // Zeradas pois a OS já será preenchida.
     }
 
     setFila([...fila, novaConjugacao]); 
@@ -730,7 +752,6 @@ function App() {
     setIsEstoque(false); 
     setNumeroOS('');
     
-    // Limpa o form manual
     setLarguraOS(''); setQtdEixo1('');
     setLarguraOS2(''); setQtdEixo2('');
     setLarguraOS3(''); setQtdEixo3('');
@@ -738,7 +759,13 @@ function App() {
   };
 
   const aplicarCorrecaoSetup = (idItem, novaLarguraJumbo) => {
-    setFila(fila.map(item => item.id === idItem ? { ...item, ...calcularMetricasDoCorte(item.larguraOS, item.metTotalOS, novaLarguraJumbo, item.metInicialJumbo, item.modo === 'compras' ? [1500] : listaJumbos, item.modo, item.qtdBobinasReq), sugestaoEscolhida: null, conjugacaoEscolhida: null } : item));
+    setFila(fila.map(item => {
+        if (item.id === idItem) {
+            const novasMetricas = calcularMetricasDoCorte(item.larguraOS, item.metTotalOS, novaLarguraJumbo, item.metInicialJumbo, item.modo === 'compras' ? [1500] : listaJumbos, item.modo, item.qtdBobinasReq);
+            return { ...item, ...novasMetricas, sugestaoEscolhida: null, conjugacaoEscolhida: null };
+        }
+        return item;
+    }));
     setModalSugestoes(null);
   };
   
@@ -748,26 +775,19 @@ function App() {
             let novosAtributos = { conjugacaoEscolhida: opcao };
 
             if (item.modo === 'producao') {
-                const novaProdTotalUtil = opcao.bobsPrincipal * item.metInicialJumbo;
+                const rendimentoPorJumbo = opcao.bobsPrincipal * item.metInicialJumbo;
+                let jumbosBase = 1;
+                if (item.metTotalOS > 0 && rendimentoPorJumbo > 0) {
+                    jumbosBase = Math.ceil(item.metTotalOS / rendimentoPorJumbo);
+                }
+                const novaProdTotalUtil = jumbosBase * rendimentoPorJumbo;
                 let novaPendencia = item.metTotalOS - novaProdTotalUtil;
                 if (novaPendencia < 0) novaPendencia = 0;
 
-                let novasSugestoes = [];
-                if (novaPendencia > 0) {
-                    listaJumbos.forEach(tamanho => {
-                        const bobsSugestao = Math.floor(tamanho / item.larguraOS);
-                        if (bobsSugestao > 0) {
-                            const sobra = tamanho - (bobsSugestao * item.larguraOS);
-                            const gerado = bobsSugestao * item.metInicialJumbo;
-                            const jNecessarios = Math.ceil(novaPendencia / gerado);
-                            let tipo = sobra === 0 ? '⭐ Zero Perda' : (sobra <= 15 ? '✅ Ideal' : (sobra >= 70 ? '⚠️ Standby' : '❌ Inviável'));
-                            novasSugestoes.push({ tamanhoJumbo: tamanho, jumbosNecessarios: jNecessarios, entregaTotal: jNecessarios * gerado, sobra, tipo, bobsPorJumbo: bobsSugestao, areaUtilSug: (bobsSugestao * parseFloat(item.areaUnitaria)).toFixed(2), areaPerdaSug: (((tamanho / 1000) * item.metInicialJumbo) - (bobsSugestao * parseFloat(item.areaUnitaria))).toFixed(2) });
-                        }
-                    });
-                }
+                novosAtributos.jumbosBaseNecessarios = jumbosBase;
                 novosAtributos.producaoTotalUtil = novaProdTotalUtil;
                 novosAtributos.metragemPendenteOS = novaPendencia;
-                novosAtributos.sugestoesProximoJumbo = novasSugestoes;
+                novosAtributos.sugestoesProximoJumbo = [];
                 novosAtributos.sugestaoEscolhida = null; 
             }
             return { ...item, ...novosAtributos };
@@ -1173,7 +1193,8 @@ function App() {
         let areaTotalProc = parseFloat(item.areaTotalJumbo) || 0; let areaUtil = parseFloat(item.areaUtilTotal) || 0; let prodLinear = item.producaoTotalUtil || 0;
         let conf = item.conjugacaoEscolhida; let detBobs = `${conf ? conf.bobsPrincipal : item.bobinasPorCorte}x${item.larguraOS} (${item.metInicialJumbo}m)`;
         if (conf) { let utilComb = conf.bobsPrincipal * parseFloat(item.areaUnitaria); conf.secundarios.forEach(sec => { detBobs += `\n+ ${sec.qtd}x${sec.larg} (${item.metInicialJumbo}m)`; utilComb += (sec.qtd * (sec.larg / 1000) * item.metInicialJumbo); }); areaUtil = utilComb; }
-        let descJumbos = `${item.larguraJumbo}mm (1x)`;
+        
+        let descJumbos = `${item.larguraJumbo}mm (${item.jumbosBaseNecessarios || 1}x)`;
         if (item.sugestaoEscolhida !== null && item.sugestoesProximoJumbo && item.sugestoesProximoJumbo[item.sugestaoEscolhida]) {
           const sug = item.sugestoesProximoJumbo[item.sugestaoEscolhida];
           areaTotalProc += (sug.tamanhoJumbo / 1000) * item.metInicialJumbo * sug.jumbosNecessarios; areaUtil += (sug.bobsPorJumbo * parseFloat(item.areaUnitaria)) * sug.jumbosNecessarios; descJumbos += `\n+ ${sug.tamanhoJumbo}mm (${sug.jumbosNecessarios}x)`; prodLinear += sug.entregaTotal; detBobs += `\n\nExtra: + ${sug.jumbosNecessarios}x${Math.floor(sug.tamanhoJumbo / item.larguraOS)}x${item.larguraOS}`;
@@ -1417,7 +1438,6 @@ function App() {
                           </td>
                           <td style={{ whiteSpace: 'nowrap', borderRight: '1px solid #28a745' }}>Nº: <strong style={{ color: '#fff' }}>{item.numeroOS}</strong><br/>Resp: {item.operador}<br/><span style={{ fontSize: '10px', color: '#bbb' }}>{item.data?.split('-').reverse().join('/')}</span></td>
                           
-                          {/* COMPRAS: AQUI APARECEM AS LARGURAS MANUAIS */}
                           <td style={{ borderRight: '1px solid #28a745' }}>
                             <strong style={{ color: '#fff', fontSize: '14px' }}>{item.material}</strong><br/><br/>
                             Larguras do Setup:<br/>
@@ -1473,7 +1493,7 @@ function App() {
               {modoAtual === 'producao' && (
                 <table border="0" cellPadding="12" style={{ borderCollapse: 'collapse', width: '100%', textAlign: 'left', fontSize: '12px' }}>
                   <thead style={{ backgroundColor: '#0056b3', color: 'white' }}>
-                    <tr><th style={{ textAlign: 'center' }}>Ordem</th><th>Apontamento</th><th>Material & Refile</th><th>Detalhes & Processamento</th><th>Resultados & Estoque</th><th>Controle de Máquina</th><th>Jumbos Extras (Para concluir O.S)</th></tr>
+                    <tr><th style={{ textAlign: 'center' }}>Ordem</th><th>Apontamento</th><th>Material & Refile</th><th>Detalhes & Processamento</th><th>Resultados & Estoque</th><th>Controle de Máquina</th><th>Status do Pedido</th></tr>
                   </thead>
                   <tbody>
                     {filaAtiva.map((item, index) => {
@@ -1537,7 +1557,7 @@ function App() {
                                     secundarios = item.conjugacaoEscolhida.secundarios; 
                                     perdaRefile = item.conjugacaoEscolhida.perda;
                                     
-                                    prodLinearEntrega = rendimentoPrimario * item.metInicialJumbo;
+                                    prodLinearEntrega = item.jumbosBaseNecessarios * rendimentoPrimario * item.metInicialJumbo;
                                     pendenciaOS = item.metTotalOS - prodLinearEntrega;
                                     if (pendenciaOS < 0) pendenciaOS = 0;
 
@@ -1553,7 +1573,6 @@ function App() {
                                   <>
                                     <td style={{ whiteSpace: 'nowrap', borderRight: '1px solid #0056b3' }}>O.S: <strong style={{ color: '#fff' }}>{item.numeroOS}</strong><br/>Op: {item.operador}<br/><span style={{ fontSize: '10px', color: '#bbb' }}>{item.data?.split('-').reverse().join('/')} às {item.hora}</span></td>
                                     
-                                    {/* PRODUÇÃO: AQUI APARECEM AS LARGURAS MANUAIS EM DESTAQUE */}
                                     <td style={{ borderRight: '1px solid #0056b3' }}>
                                         <strong style={{ color: '#fff', fontSize: '14px' }}>{item.material}</strong><br/><br/>
                                         Larguras do Setup:<br/>
@@ -1567,34 +1586,33 @@ function App() {
                                     </td>
 
                                     <td style={{ minWidth: '180px', borderRight: '1px solid #0056b3' }}>
-                                      Jumbo Base: <strong style={{ color: '#fff' }}>{item.larguraJumbo}mm x {item.metInicialJumbo}m</strong><br/>
+                                      Jumbo Base: <strong style={{ color: '#fff' }}>📦 {item.jumbosBaseNecessarios || 1}x de {item.larguraJumbo}mm x {item.metInicialJumbo}m</strong><br/>
                                       <div style={{ marginTop: '8px', padding: '10px', borderRadius: '6px', border: item.conjugacaoEscolhida ? '1px solid #28a745' : '1px dashed #555', backgroundColor: '#222' }}>
                                         <strong style={{color: item.conjugacaoEscolhida ? '#28a745' : '#fff', fontSize: '12px'}}>
                                             {item.conjugacaoEscolhida ? '✅ Setup Definido:' : 'Setup Base (Padrão):'}
                                         </strong><br/>
-                                        <span style={{color: '#fff'}}>{rendimentoPrimario}x {item.larguraOS}mm ({areaPrincipalBaseM2}m²)</span>
+                                        <span style={{color: '#fff'}}>{rendimentoPrimario}x {item.larguraOS}mm ({areaPrincipalBaseM2}m² por Jumbo)</span>
                                         {secundarios.map((sec, idx) => {
                                             let areaSecBaseM2 = ((sec.larg / 1000) * item.metInicialJumbo * sec.qtd).toFixed(2);
                                             return <span key={idx} style={{color: '#4da6ff', display: 'block'}}>+ {sec.qtd}x {sec.larg}mm ({areaSecBaseM2}m²)</span>
                                         })}
                                         <br/><span style={{fontSize: '11px', color: '#aaa'}}>Área Fís. Jumbo:</span><br/><strong style={{color: '#fff'}}>{item.areaTotalJumbo}m²</strong><br/>
-                                        <span style={{fontSize: '11px', color: '#aaa'}}>Área Útil O.S.:</span> <strong style={{color: '#4da6ff'}}>{areaUtilFinalUI}m²</strong><br/><br/>
+                                        <span style={{fontSize: '11px', color: '#aaa'}}>Área Útil:</span> <strong style={{color: '#4da6ff'}}>{areaUtilFinalUI}m²</strong><br/><br/>
                                         <span style={{fontSize: '11px', color: '#aaa'}}>Perda (Refile):</span><br/><strong style={{color: perdaRefile > 20 ? '#ff6b6b' : '#28a745'}}>{areaPerdaUI}m² ({perdaRefile}mm)</strong>
                                       </div>
                                       <button onClick={() => setModalSugestoes({ id: item.id, tipo: 'conjugacao' })} style={{ marginTop: '10px', width: '100%', padding: '6px', backgroundColor: '#2d2d2d', color: '#fff', border: '1px solid #4da6ff', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold' }}>{item.conjugacaoEscolhida ? '✏️ Alterar Conjugação' : '🔍 Otimizar Refile (Combinar)'}</button>
                                     </td>
                                     <td style={{ minWidth: '220px', borderRight: '1px solid #0056b3', backgroundColor: '#141b22' }}>
                                       <div style={{ marginBottom: '8px' }}>
-                                          <span style={{fontSize: '12px', color: '#bbb'}}>Produção do Setup Base:</span><br/>
+                                          <span style={{fontSize: '12px', color: '#bbb'}}>Produção Total do Lote:</span><br/>
                                           <strong style={{ color: '#4da6ff', fontSize: '15px' }}>✅ {prodLinearEntrega}m Entregues</strong><br/>
-                                          <span style={{ fontSize: '11px', color: '#bbb' }}>({areaUtilFinalUI}m² Úteis Processados)</span>
+                                          <span style={{ fontSize: '11px', color: '#bbb' }}>({(parseFloat(areaUtilFinalUI) * (item.jumbosBaseNecessarios || 1)).toFixed(2)}m² Úteis Totais)</span>
                                       </div>
                                       <div style={{ padding: '8px', borderRadius: '4px', backgroundColor: '#111', border: `1px solid ${item.conjugacaoEscolhida ? '#28a745' : item.corStatus}` }}>
                                           <span style={{fontSize: '11px', color: '#bbb', display: 'block', marginBottom: '4px'}}>Status do Refile Base:</span>
                                           <strong style={{ color: item.conjugacaoEscolhida ? '#28a745' : item.corStatus }}>{item.conjugacaoEscolhida ? '✅ 100% Otimizado/Manual' : item.statusPerda}</strong>
                                           <span style={{ fontSize: '11px', color: '#bbb', display: 'block', marginTop: '2px' }}>{item.conjugacaoEscolhida ? `Ajustado p/ perda de ${perdaRefile}mm` : item.infoEstoque}</span>
                                       </div>
-                                      {pendenciaOS > 0 && <strong style={{ color: '#ff6b6b', fontSize: '12px', display: 'block', marginTop: '10px', marginBottom: '15px' }}>⚠️ Faltam {pendenciaOS}m p/ fechar a O.S.</strong>}
                                       
                                       {item.statusPerda === '❌ Inviável' && !item.conjugacaoEscolhida && item.jumbosIdeaisRecomendados && item.jumbosIdeaisRecomendados.length > 0 && (
                                         <div style={{ marginTop: '10px', padding: '15px', backgroundColor: '#2a1111', border: '1px solid #dc3545', borderRadius: '8px' }}>
@@ -1612,21 +1630,7 @@ function App() {
                                       </div>
                                     </td>
                                     <td style={{ minWidth: '220px' }}>
-                                      {pendenciaOS > 0 && item.sugestoesProximoJumbo && item.sugestoesProximoJumbo.length > 0 ? (
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                                          {item.sugestaoEscolhida !== null ? (
-                                              <div style={{ padding: '10px', backgroundColor: '#1a2b3c', border: '1px solid #4da6ff', borderRadius: '6px' }}>
-                                                  <strong style={{ color: '#fff', fontSize: '12px', display: 'block', marginBottom: '4px' }}>✅ O.S 100% Fechada:</strong>
-                                                  <div style={{ fontSize: '11px', color: '#bbb' }}>Puxar <strong style={{color: '#fff'}}>📦 {item.sugestoesProximoJumbo[item.sugestaoEscolhida].jumbosNecessarios}x Jumbo(s) de {item.sugestoesProximoJumbo[item.sugestaoEscolhida].tamanhoJumbo}mm</strong><br/>(Entrega física: +{item.sugestoesProximoJumbo[item.sugestaoEscolhida].entregaTotal}m)</div>
-                                                  <button onClick={() => setModalSugestoes({ id: item.id, tipo: 'extras' })} style={{ marginTop: '8px', width: '100%', padding: '6px', backgroundColor: '#2d2d2d', color: '#fff', border: '1px solid #4da6ff', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 'bold' }}>✏️ Trocar Jumbo Extra</button>
-                                              </div>
-                                          ) : (
-                                              <button onClick={() => setModalSugestoes({ id: item.id, tipo: 'extras' })} style={{ width: '100%', padding: '10px', backgroundColor: '#2d2d2d', color: '#ffc107', border: '1px solid #ffc107', borderRadius: '4px', cursor: 'pointer', fontSize: '12px', fontWeight: 'bold' }}>🔍 Puxar Extra p/ Fechar O.S.</button>
-                                          )}
-                                        </div>
-                                      ) : (
-                                        <span style={{ color: '#888', fontStyle: 'italic' }}>{pendenciaOS <= 0 ? '✅ O.S. Completa no Setup Base' : 'Sem sugestões viáveis'}</span>
-                                      )}
+                                        <span style={{ color: '#28a745', fontWeight: 'bold' }}>✅ O.S. 100% Suprida pelos Jumbos Acima</span>
                                     </td>
                                   </>
                                 );
